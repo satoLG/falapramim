@@ -1,0 +1,48 @@
+/// Um card da prancha: imagem, texto e o que deve ser falado ao tocar.
+final class BoardCard {
+  const BoardCard({
+    required this.id,
+    required this.boardId,
+    required this.label,
+    this.speechText,
+    this.imageId,
+    this.audioId,
+    this.color,
+    this.position = 0,
+  });
+
+  final String id;
+  final String boardId;
+  final String label;
+
+  /// Texto falado no lugar de [label], quando diferente (ex.: "Eu quero água").
+  final String? speechText;
+  final String? imageId;
+  final String? audioId;
+
+  /// Cor de fundo em ARGB hexadecimal (ex.: `FFFFE082`).
+  final String? color;
+  final int position;
+
+  factory BoardCard.fromRow(Map<String, Object?> row) => BoardCard(
+    id: row['id'] as String,
+    boardId: row['board_id'] as String,
+    label: (row['label'] as String?) ?? '',
+    speechText: row['speech_text'] as String?,
+    imageId: row['image_id'] as String?,
+    audioId: row['audio_id'] as String?,
+    color: row['color'] as String?,
+    position: (row['position'] as int?) ?? 0,
+  );
+
+  String get spokenText {
+    final custom = speechText?.trim();
+    return (custom == null || custom.isEmpty) ? label : custom;
+  }
+
+  int? get colorValue {
+    final hex = color;
+    if (hex == null) return null;
+    return int.tryParse(hex, radix: 16);
+  }
+}

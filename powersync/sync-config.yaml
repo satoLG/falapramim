@@ -1,0 +1,12 @@
+# Sync Streams: o que cada aparelho baixa do Supabase.
+# Cada usuário recebe só as próprias pranchas e cards ainda não apagados.
+# auth.user_id() é o id do usuário no token do Supabase.
+config:
+  edition: 3
+
+streams:
+  my_boards:
+    auto_subscribe: true
+    queries:
+      - SELECT * FROM boards WHERE owner_id = auth.user_id() AND deleted_at IS NULL
+      - SELECT * FROM cards WHERE owner_id = auth.user_id() AND deleted_at IS NULL

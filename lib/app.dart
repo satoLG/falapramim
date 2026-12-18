@@ -1,0 +1,35 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'core/providers.dart';
+import 'core/router/app_router.dart';
+import 'core/theme/app_theme.dart';
+
+class PranchasApp extends ConsumerStatefulWidget {
+  const PranchasApp({super.key});
+
+  @override
+  ConsumerState<PranchasApp> createState() => _PranchasAppState();
+}
+
+class _PranchasAppState extends ConsumerState<PranchasApp> {
+  late final GoRouter _router = createRouter(ref.read(authProvider));
+
+  @override
+  void dispose() {
+    _router.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp.router(
+      title: 'Pranchas',
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.light(),
+      darkTheme: AppTheme.dark(),
+      routerConfig: _router,
+    );
+  }
+}

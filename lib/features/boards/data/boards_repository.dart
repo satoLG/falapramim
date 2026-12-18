@@ -1,0 +1,161 @@
+import 'dart:typed_data';
+
+import 'package:powersync/powersync.dart';
+
+import '../../../core/db/schema.dart';
+import '../../media/media_store.dart';
+import '../domain/board.dart';
+import '../domain/board_card.dart';
+
+/// Lê e grava pranchas e cards no banco local. Toda escrita entra na fila
+/// do PowerSync e sobe para o Supabase quando houver conexão.
+///
+/// Exclusões são lógicas (`deleted_at`), para que um aparelho offline não
+/// ressuscite um card apagado em outro.
+final class BoardsRepository {
+  BoardsRepository(this._db, this._media, this._currentUserId);
+
+  final PowerSyncDatabase _db;
+  final MediaStore _media;
+  final String? Function() _currentUserId;
+
+  String get _ownerId {
+    final id = _currentUserId();
+    if (id == null) throw StateError('Nenhum usuário logado');
+    return id;
+  }
+
+  Stream<List<Board>> watchBoards() => _db
+      .watch(
+        'SELECT * FROM boards WHERE deleted_at IS NULL '
+        'ORDER BY position, created_at',
+      )
+      .map((rows) => rows.map(Board.fromRow).toList());
+
+  Stream<Board?> watchBoard(String id) => _db
+      .watch(
+        'SELECT * FROM boards WHERE id = ? AND deleted_at IS NULL',
+        parameters: [id],
+      )
+      .map((rows) => rows.isEmpty ? null : Board.fromRow(rows.first));
+
+  Stream<List<BoardCard>> watchCards(String boardId) => _db
+      .watch(
+        'SELECT * FROM cards WHERE board_id = ? AND deleted_at IS NULL '
+        'ORDER BY position, created_at',
+        parameters: [boardId],
+      )
+      .map((rows) => rows.map(BoardCard.fromRow).toList());
+
+  Future<String> createBoard(String name) async {
+    final id = uuid.v4();
+    final now = nowUtc();
+    await _db.writeTransaction((tx) async {
+      final next = await tx.get(
+        'SELECT ifnull(max(position), -1) + 1 AS p FROM boards '
+        'WHERE deleted_at IS NULL',
+      );
+      await tx.execute(
+        'INSERT INTO boards (id, owner_id, name, grid_columns, position, '
+        'created_at, updated_at) VALUES (?, ?, ?, 3, ?, ?, ?)',
+        [id, _ownerId, name.trim(), next['p'], now, now],
+      );
+    });
+    return id;
+  }
+
+  Future<void> renameBoard(String id, String name) => _db.execute(
+    'UPDATE boards SET name = ?, updated_at = ? WHERE id = ?',
+    [name.trim(), nowUtc(), id],
+  );
+
+  Future<void> setGridColumns(String id, int columns) => _db.execute(
+    'UPDATE boards SET grid_columns = ?, updated_at = ? WHERE id = ?',
+    [columns, nowUtc(), id],
+  );
+
+  Future<void> deleteBoard(String id) async {
+    final now = nowUtc();
+    await _db.writeTransaction((tx) async {
+      await tx.execute(
+        'UPDATE cards SET deleted_at = ?, updated_at = ? '
+        'WHERE board_id = ? AND deleted_at IS NULL',
+        [now, now, id],
+      );
+      await tx.execute(
+        'UPDATE boards SET deleted_at = ?, updated_at = ? WHERE id = ?',
+        [now, now, id],
+      );
+    });
+  }
+
+  Future<String> createCard({
+    required String boardId,
+    required String label,
+    String? speechText,
+    String? color,
+  }) async {
+    final id = uuid.v4();
+    final now = nowUtc();
+    await _db.writeTransaction((tx) async {
+      final next = await tx.get(
+        'SELECT ifnull(max(position), -1) + 1 AS p FROM cards '
+        'WHERE board_id = ? AND deleted_at IS NULL',
+        [boardId],
+      );
+      await tx.execute(
+        'INSERT INTO cards (id, board_id, owner_id, label, speech_text, color, '
+        'position, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [
+          id,
+          boardId,
+          _ownerId,
+          label.trim(),
+          _blankToNull(speechText),
+          color,
+          next['p'],
+          now,
+          now,
+        ],
+      );
+    });
+    return id;
+  }
+
+  Future<void> updateCard(
+    String id, {
+    required String label,
+    String? speechText,
+    String? color,
+  }) => _db.execute(
+    'UPDATE cards SET label = ?, speech_text = ?, color = ?, '
+    'updated_at = ? WHERE id = ?',
+    [label.trim(), _blankToNull(speechText), color, nowUtc(), id],
+  );
+
+  Future<void> setCardImage(
+    String cardId,
+    Uint8List bytes, {
+    required String mediaType,
+  }) => _media.save(
+    bytes,
+    mediaType: mediaType,
+    link: (tx, mediaId) => tx.execute(
+      'UPDATE cards SET image_id = ?, updated_at = ? WHERE id = ?',
+      [mediaId, nowUtc(), cardId],
+    ),
+  );
+
+  Future<void> deleteCard(String id) {
+    final now = nowUtc();
+    return _db.execute(
+      'UPDATE cards SET deleted_at = ?, updated_at = ? WHERE id = ?',
+      [now, now, id],
+    );
+  }
+
+  static String? _blankToNull(String? value) {
+    final trimmed = value?.trim();
+    return (trimmed == null || trimmed.isEmpty) ? null : trimmed;
+  }
+}

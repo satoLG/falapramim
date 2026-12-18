@@ -1,0 +1,53 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../features/auth/data/auth_repository.dart';
+import '../../features/auth/presentation/sign_in_page.dart';
+import '../../features/boards/presentation/board_page.dart';
+import '../../features/boards/presentation/boards_page.dart';
+
+GoRouter createRouter(AuthRepository auth) {
+  final refresh = _StreamListenable(auth.userChanges);
+
+  return GoRouter(
+    initialLocation: '/',
+    refreshListenable: refresh,
+    redirect: (context, state) {
+      final signedIn = auth.userId != null;
+      final atLogin = state.matchedLocation == '/entrar';
+      if (!signedIn) return atLogin ? null : '/entrar';
+      if (atLogin) return '/';
+      return null;
+    },
+    routes: [
+      GoRoute(path: '/entrar', builder: (_, _) => const SignInPage()),
+      GoRoute(
+        path: '/',
+        builder: (_, _) => const BoardsPage(),
+        routes: [
+          GoRoute(
+            path: 'prancha/:id',
+            builder: (_, state) =>
+                BoardPage(boardId: state.pathParameters['id']!),
+          ),
+        ],
+      ),
+    ],
+  );
+}
+
+final class _StreamListenable extends ChangeNotifier {
+  _StreamListenable(Stream<Object?> stream) {
+    _subscription = stream.listen((_) => notifyListeners());
+  }
+
+  late final StreamSubscription<Object?> _subscription;
+
+  @override
+  void dispose() {
+    _subscription.cancel();
+    super.dispose();
+  }
+}
