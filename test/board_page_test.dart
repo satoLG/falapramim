@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pranchas/core/providers.dart';
+import 'package:pranchas/core/ui/app_icon.dart';
 import 'package:pranchas/features/boards/domain/board.dart';
 import 'package:pranchas/features/boards/domain/board_card.dart';
 import 'package:pranchas/features/boards/presentation/board_page.dart';
@@ -37,7 +38,11 @@ void main() {
     BoardCard(id: 'c2', boardId: 'b1', label: 'Pão'),
   ];
 
-  Future<FakeTts> pumpBoard(WidgetTester tester) async {
+  Future<FakeTts> pumpBoard(
+    WidgetTester tester, {
+    List<BoardCard> cards = cards,
+    bool startEditing = false,
+  }) async {
     final tts = FakeTts();
     await tester.pumpWidget(
       ProviderScope(
@@ -46,7 +51,9 @@ void main() {
           cardsProvider('b1').overrideWith((_) => Stream.value(cards)),
           speechProvider.overrideWithValue(SpeechService(tts)),
         ],
-        child: const MaterialApp(home: BoardPage(boardId: 'b1')),
+        child: MaterialApp(
+          home: BoardPage(boardId: 'b1', startEditing: startEditing),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -78,6 +85,38 @@ void main() {
     await tester.pumpAndSettle();
     expect(tts.spoken, isEmpty);
     expect(find.byTooltip('Salvar'), findsOneWidget);
+  });
+
+  testWidgets('prancha vazia mostra botão grande para o primeiro card', (
+    tester,
+  ) async {
+    await pumpBoard(tester, cards: const []);
+    expect(find.text('Primeiro card'), findsOneWidget);
+
+    await tester.tap(find.text('Primeiro card'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Salvar'), findsOneWidget);
+  });
+
+  testWidgets('prancha nova abre no modo de edição', (tester) async {
+    await pumpBoard(tester, startEditing: true);
+    expect(find.byTooltip('Concluir'), findsOneWidget);
+    expect(find.byTooltip('Novo card'), findsOneWidget);
+  });
+
+  testWidgets('ícone do botão cheio usa a cor de contraste do fundo', (
+    tester,
+  ) async {
+    await pumpBoard(tester, startEditing: true);
+    final context = tester.element(find.byType(FilledIconAction));
+    final scheme = Theme.of(context).colorScheme;
+    final icon = tester.widget<AppIcon>(
+      find.descendant(
+        of: find.byType(FilledIconAction),
+        matching: find.byType(AppIcon),
+      ),
+    );
+    expect(icon.color, scheme.onPrimary);
   });
 
   test('áudio gravado tem preferência sobre a voz', () async {

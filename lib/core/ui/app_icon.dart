@@ -25,7 +25,6 @@ enum AppIcons {
   minus,
   sun,
   moon,
-  contrast,
   alignXStart,
   alignXCenter,
   alignXEnd,
@@ -60,6 +59,40 @@ class AppIcon extends StatelessWidget {
             ? null
             : ColorFilter.mode(tint, BlendMode.srcIn),
       ),
+    );
+  }
+}
+
+/// Botão de ação principal: fundo cheio e ícone com a cor de contraste do
+/// fundo, nos dois temas. Use no lugar de `IconButton.filled`.
+class FilledIconAction extends StatelessWidget {
+  const FilledIconAction({
+    super.key,
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  final AppIcons icon;
+  final String tooltip;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final enabled = onPressed != null;
+    final disabledBg = scheme.onSurface.withValues(alpha: 0.12);
+    final disabledFg = scheme.onSurface.withValues(alpha: 0.38);
+    return IconButton.filled(
+      tooltip: tooltip,
+      onPressed: onPressed,
+      style: IconButton.styleFrom(
+        backgroundColor: scheme.primary,
+        foregroundColor: scheme.onPrimary,
+        disabledBackgroundColor: disabledBg,
+        disabledForegroundColor: disabledFg,
+      ),
+      icon: AppIcon(icon, color: enabled ? scheme.onPrimary : disabledFg),
     );
   }
 }

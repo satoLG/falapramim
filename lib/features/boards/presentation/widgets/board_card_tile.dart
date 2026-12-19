@@ -8,7 +8,9 @@ import '../../domain/board_card.dart';
 /// Um card da prancha.
 ///
 /// Critérios fixos (ver CLAUDE.md, "Card da prancha"):
-/// 1. A imagem é o maior elemento e fica em cima.
+/// 1. A imagem é o maior elemento e fica em cima. Por padrão preenche o
+///    topo inteiro do card ([ImageFit.cover]); o card pode pedir a imagem
+///    inteira ([ImageFit.contain]).
 /// 2. A palavra fica embaixo, em fonte grande.
 /// 3. A palavra nunca quebra linha: se não couber, a fonte diminui.
 class BoardCardTile extends StatelessWidget {
@@ -25,6 +27,18 @@ class BoardCardTile extends StatelessWidget {
 
   /// Fração da altura do card reservada para a palavra.
   static const labelFraction = 0.22;
+
+  static double _padding(double height) => (height * 0.05).clamp(6.0, 16.0);
+  static double _labelHeight(double height) =>
+      (height * labelFraction).clamp(24.0, 120.0);
+
+  /// Tamanho da área da imagem num card de [cell], quando ela preenche o
+  /// topo. Serve para sugerir a melhor proporção de foto.
+  static Size coverArea(Size cell) {
+    final p = _padding(cell.height);
+    final h = cell.height - p * 1.6 - _labelHeight(cell.height);
+    return Size(cell.width, h.clamp(1.0, cell.height));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -56,22 +70,39 @@ class BoardCardTile extends StatelessWidget {
           child: LayoutBuilder(
             builder: (context, box) {
               final height = box.maxHeight;
-              final padding = (height * 0.05).clamp(6.0, 16.0);
-              final labelHeight = (height * labelFraction).clamp(24.0, 120.0);
+              final padding = _padding(height);
+              final labelHeight = _labelHeight(height);
+              final imageId = card.imageId;
+              final cover = imageId != null && card.imageFit == ImageFit.cover;
               return Stack(
                 children: [
-                  Padding(
-                    padding: EdgeInsets.all(padding),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(
-                          child: card.imageId != null
-                              ? CardImage(mediaId: card.imageId!)
-                              : _Initial(label: card.label, color: foreground),
-                        ),
-                        SizedBox(height: padding * 0.6),
-                        SizedBox(
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: cover
+                            // Preenche o topo de ponta a ponta; o card
+                            // arredonda os cantos de cima.
+                            ? CardImage(mediaId: imageId, fit: BoxFit.cover)
+                            : Padding(
+                                padding: EdgeInsets.fromLTRB(
+                                  padding,
+                                  padding,
+                                  padding,
+                                  0,
+                                ),
+                                child: imageId != null
+                                    ? CardImage(mediaId: imageId)
+                                    : _Initial(
+                                        label: card.label,
+                                        color: foreground,
+                                      ),
+                              ),
+                      ),
+                      SizedBox(height: padding * 0.6),
+                      Padding(
+                        padding: EdgeInsets.symmetric(horizontal: padding),
+                        child: SizedBox(
                           height: labelHeight,
                           child: CardLabel(
                             text: card.label,
@@ -79,8 +110,9 @@ class BoardCardTile extends StatelessWidget {
                             color: foreground,
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                      SizedBox(height: padding),
+                    ],
                   ),
                   if (editing)
                     Positioned(
@@ -135,11 +167,13 @@ class CardLabel extends StatelessWidget {
   }
 }
 
-/// Imagem do card, inteira (sem cortar) e ocupando o espaço disponível.
+/// Imagem do card. Com [BoxFit.cover] preenche a área toda (cortando o que
+/// sobra); com [BoxFit.contain] aparece inteira, de cantos arredondados.
 class CardImage extends ConsumerWidget {
-  const CardImage({super.key, required this.mediaId});
+  const CardImage({super.key, required this.mediaId, this.fit = BoxFit.contain});
 
   final String mediaId;
+  final BoxFit fit;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -153,10 +187,15 @@ class CardImage extends ConsumerWidget {
         ),
       );
     }
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(14),
-      child: Image.memory(bytes, fit: BoxFit.contain, gaplessPlayback: true),
+    final image = Image.memory(
+      bytes,
+      fit: fit,
+      gaplessPlayback: true,
+      width: double.infinity,
+      height: double.infinity,
     );
+    if (fit == BoxFit.cover) return image;
+    return ClipRRect(borderRadius: BorderRadius.circular(14), child: image);
   }
 }
 

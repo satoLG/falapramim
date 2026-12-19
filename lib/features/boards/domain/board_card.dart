@@ -1,3 +1,15 @@
+/// Como a imagem ocupa o topo do card.
+enum ImageFit {
+  /// Preenche o topo inteiro; corta o que sobrar. É o padrão.
+  cover,
+
+  /// Mostra a imagem inteira, com sobra nas laterais ou em cima e embaixo.
+  contain;
+
+  static ImageFit parse(Object? value) =>
+      value == 'contain' ? ImageFit.contain : ImageFit.cover;
+}
+
 /// Um card da prancha: imagem, texto e o que deve ser falado ao tocar.
 final class BoardCard {
   const BoardCard({
@@ -6,6 +18,7 @@ final class BoardCard {
     required this.label,
     this.speechText,
     this.imageId,
+    this.imageFit = ImageFit.cover,
     this.audioId,
     this.color,
     this.position = 0,
@@ -18,6 +31,7 @@ final class BoardCard {
   /// Texto falado no lugar de [label], quando diferente (ex.: "Eu quero água").
   final String? speechText;
   final String? imageId;
+  final ImageFit imageFit;
   final String? audioId;
 
   /// Cor de fundo em ARGB hexadecimal (ex.: `FFFFE082`).
@@ -30,6 +44,7 @@ final class BoardCard {
     label: (row['label'] as String?) ?? '',
     speechText: row['speech_text'] as String?,
     imageId: row['image_id'] as String?,
+    imageFit: ImageFit.parse(row['image_fit']),
     audioId: row['audio_id'] as String?,
     color: row['color'] as String?,
     position: (row['position'] as int?) ?? 0,

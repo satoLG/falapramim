@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pranchas/core/ui/board_symbol.dart';
 import 'package:pranchas/features/boards/domain/board.dart';
 import 'package:pranchas/features/boards/domain/board_card.dart';
 import 'package:pranchas/features/sync/supabase_connector.dart';
@@ -64,5 +67,34 @@ void main() {
     expect(isPermanentUploadError('22P02'), isTrue);
     expect(isPermanentUploadError('PGRST301'), isFalse);
     expect(isPermanentUploadError(null), isFalse);
+  });
+
+  group('Símbolo e imagem', () {
+    test('prancha guarda o símbolo; card preenche o topo por padrão', () {
+      final board = Board.fromRow({'id': 'b', 'name': 'Casa', 'icon': 'house'});
+      expect(board.icon, 'house');
+      expect(BoardCard.fromRow({'id': 'c', 'board_id': 'b'}).imageFit,
+          ImageFit.cover);
+      expect(ImageFit.parse('contain'), ImageFit.contain);
+      expect(ImageFit.parse('qualquer'), ImageFit.cover);
+    });
+
+    test('sugere o primeiro símbolo que nenhuma prancha usa', () {
+      final first = boardSymbols.keys.first;
+      final second = boardSymbols.keys.elementAt(1);
+      expect(firstFreeSymbol([]), first);
+      expect(firstFreeSymbol([first, null]), second);
+      expect(firstFreeSymbol(boardSymbols.keys), first);
+    });
+
+    test('cada símbolo do catálogo tem um arquivo', () {
+      for (final name in boardSymbols.keys) {
+        expect(
+          File('assets/symbols/$name.svg').existsSync(),
+          isTrue,
+          reason: name,
+        );
+      }
+    });
   });
 }

@@ -29,8 +29,10 @@ GoRouter createRouter(AuthRepository auth) {
         routes: [
           GoRoute(
             path: 'prancha/:id',
-            builder: (_, state) =>
-                BoardPage(boardId: state.pathParameters['id']!),
+            builder: (_, state) => BoardPage(
+              boardId: state.pathParameters['id']!,
+              startEditing: state.uri.queryParameters['editar'] == '1',
+            ),
           ),
         ],
       ),

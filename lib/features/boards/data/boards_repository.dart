@@ -47,7 +47,7 @@ final class BoardsRepository {
       )
       .map((rows) => rows.map(BoardCard.fromRow).toList());
 
-  Future<String> createBoard(String name) async {
+  Future<String> createBoard(String name, {String? icon}) async {
     final id = uuid.v4();
     final now = nowUtc();
     await _db.writeTransaction((tx) async {
@@ -56,13 +56,14 @@ final class BoardsRepository {
         'WHERE deleted_at IS NULL',
       );
       await tx.execute(
-        'INSERT INTO boards (id, owner_id, name, grid_columns, grid_rows, '
-        'align_x, align_y, position, created_at, updated_at) '
-        "VALUES (?, ?, ?, ?, ?, 'center', 'center', ?, ?, ?)",
+        'INSERT INTO boards (id, owner_id, name, icon, grid_columns, '
+        'grid_rows, align_x, align_y, position, created_at, updated_at) '
+        "VALUES (?, ?, ?, ?, ?, ?, 'center', 'center', ?, ?, ?)",
         [
           id,
           _ownerId,
           name.trim(),
+          icon,
           Board.defaultColumns,
           Board.defaultRows,
           next['p'],
@@ -74,10 +75,11 @@ final class BoardsRepository {
     return id;
   }
 
-  Future<void> renameBoard(String id, String name) => _db.execute(
-    'UPDATE boards SET name = ?, updated_at = ? WHERE id = ?',
-    [name.trim(), nowUtc(), id],
-  );
+  Future<void> updateBoard(String id, {required String name, String? icon}) =>
+      _db.execute(
+        'UPDATE boards SET name = ?, icon = ?, updated_at = ? WHERE id = ?',
+        [name.trim(), icon, nowUtc(), id],
+      );
 
   /// Grava a grade e o alinhamento da prancha.
   Future<void> setLayout(
@@ -119,6 +121,7 @@ final class BoardsRepository {
     required String label,
     String? speechText,
     String? color,
+    ImageFit imageFit = ImageFit.cover,
   }) async {
     final id = uuid.v4();
     final now = nowUtc();
@@ -130,7 +133,8 @@ final class BoardsRepository {
       );
       await tx.execute(
         'INSERT INTO cards (id, board_id, owner_id, label, speech_text, color, '
-        'position, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'image_fit, position, created_at, updated_at) '
+        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         [
           id,
           boardId,
@@ -138,6 +142,7 @@ final class BoardsRepository {
           label.trim(),
           _blankToNull(speechText),
           color,
+          imageFit.name,
           next['p'],
           now,
           now,
@@ -152,10 +157,18 @@ final class BoardsRepository {
     required String label,
     String? speechText,
     String? color,
+    ImageFit imageFit = ImageFit.cover,
   }) => _db.execute(
-    'UPDATE cards SET label = ?, speech_text = ?, color = ?, '
+    'UPDATE cards SET label = ?, speech_text = ?, color = ?, image_fit = ?, '
     'updated_at = ? WHERE id = ?',
-    [label.trim(), _blankToNull(speechText), color, nowUtc(), id],
+    [
+      label.trim(),
+      _blankToNull(speechText),
+      color,
+      imageFit.name,
+      nowUtc(),
+      id,
+    ],
   );
 
   Future<void> setCardImage(

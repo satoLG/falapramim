@@ -6,7 +6,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/providers.dart';
 import '../../../../core/ui/app_icon.dart';
+import '../../domain/board.dart';
 import '../../domain/board_card.dart';
+import 'board_card_tile.dart';
+import 'board_grid.dart';
 
 /// Cores de fundo inspiradas na chave de Fitzgerald, comum em pranchas:
 /// pessoas, ações, descrições, substantivos, social, negação.
@@ -46,6 +49,7 @@ class _CardEditorSheetState extends ConsumerState<CardEditorSheet> {
   late final _label = TextEditingController(text: widget.card?.label);
   late final _speech = TextEditingController(text: widget.card?.speechText);
   late String? _color = widget.card?.color;
+  late ImageFit _fit = widget.card?.imageFit ?? ImageFit.cover;
   Uint8List? _newImage;
   String _newImageType = 'image/jpeg';
   bool _saving = false;
@@ -62,8 +66,8 @@ class _CardEditorSheetState extends ConsumerState<CardEditorSheet> {
   Future<void> _pickImage() async {
     final file = await ImagePicker().pickImage(
       source: ImageSource.gallery,
-      maxWidth: 768,
-      maxHeight: 768,
+      maxWidth: 1280,
+      maxHeight: 1280,
       imageQuality: 85,
     );
     if (file == null) return;
@@ -89,6 +93,7 @@ class _CardEditorSheetState extends ConsumerState<CardEditorSheet> {
             label: _label.text,
             speechText: _speech.text,
             color: _color,
+            imageFit: _fit,
           )
         : widget.card!.id;
     if (!_isNew) {
@@ -97,6 +102,7 @@ class _CardEditorSheetState extends ConsumerState<CardEditorSheet> {
         label: _label.text,
         speechText: _speech.text,
         color: _color,
+        imageFit: _fit,
       );
     }
     final image = _newImage;
@@ -115,6 +121,8 @@ class _CardEditorSheetState extends ConsumerState<CardEditorSheet> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final existingImageId = widget.card?.imageId;
+    final hasImage = _newImage != null || existingImageId != null;
+    final board = ref.watch(boardProvider(widget.boardId)).value;
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
@@ -154,6 +162,25 @@ class _CardEditorSheetState extends ConsumerState<CardEditorSheet> {
               ),
             ],
           ),
+          const SizedBox(height: 12),
+          if (hasImage) ...[
+            SegmentedButton<ImageFit>(
+              showSelectedIcon: false,
+              segments: const [
+                ButtonSegment(value: ImageFit.cover, label: Text('Preencher')),
+                ButtonSegment(value: ImageFit.contain, label: Text('Inteira')),
+              ],
+              selected: {_fit},
+              onSelectionChanged: (v) => setState(() => _fit = v.first),
+            ),
+            const SizedBox(height: 8),
+          ],
+          Text(
+            _fit == ImageFit.cover
+                ? _sizeHint(context, board)
+                : 'A imagem aparece inteira, com sobra nas bordas.',
+            style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 13),
+          ),
           const SizedBox(height: 16),
           Wrap(
             spacing: 10,
@@ -183,10 +210,10 @@ class _CardEditorSheetState extends ConsumerState<CardEditorSheet> {
                   icon: AppIcon(AppIcons.trash, color: scheme.error),
                 ),
               const Spacer(),
-              IconButton.filled(
+              FilledIconAction(
+                icon: AppIcons.check,
                 tooltip: 'Salvar',
                 onPressed: _saving ? null : _save,
-                icon: const AppIcon(AppIcons.check),
               ),
             ],
           ),
@@ -194,6 +221,29 @@ class _CardEditorSheetState extends ConsumerState<CardEditorSheet> {
       ),
     );
   }
+}
+
+/// Sugere o tamanho de foto que preenche o topo do card sem cortes,
+/// a partir da grade da prancha e da tela deste aparelho.
+String _sizeHint(BuildContext context, Board? board) {
+  final media = MediaQuery.of(context);
+  final area = Size(
+    media.size.width,
+    media.size.height - media.padding.top - 56,
+  );
+  final cell = BoardGrid.cellSize(
+    area,
+    board?.gridColumns ?? Board.defaultColumns,
+    board?.gridRows ?? Board.defaultRows,
+  );
+  final top = BoardCardTile.coverArea(cell);
+  final ratio = top.width / top.height;
+  int even(double v) => (v / 8).round() * 8;
+  final (w, h) = ratio >= 1
+      ? (1024, even(1024 / ratio))
+      : (even(1024 * ratio), 1024);
+  return 'Foto ideal nesta prancha: $w x $h px. '
+      'Fora dessa proporção, as bordas são cortadas.';
 }
 
 class _ImageSlot extends ConsumerWidget {

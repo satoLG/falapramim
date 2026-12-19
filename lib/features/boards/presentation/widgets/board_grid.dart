@@ -17,8 +17,8 @@ class BoardGrid extends StatelessWidget {
     required this.alignX,
     required this.alignY,
     required this.itemBuilder,
-    this.padding = const EdgeInsets.fromLTRB(16, 8, 16, 16),
-    this.gap = 12,
+    this.padding = defaultPadding,
+    this.gap = defaultGap,
   });
 
   final List<BoardCard> cards;
@@ -29,6 +29,27 @@ class BoardGrid extends StatelessWidget {
   final Widget Function(BuildContext context, BoardCard card) itemBuilder;
   final EdgeInsets padding;
   final double gap;
+
+  static const defaultPadding = EdgeInsets.fromLTRB(16, 8, 16, 16);
+  static const defaultGap = 12.0;
+
+  /// Tamanho de cada célula numa área de [area] com [columns] x [rows].
+  static Size cellSize(
+    Size area,
+    int columns,
+    int rows, {
+    EdgeInsets padding = defaultPadding,
+    double gap = defaultGap,
+  }) {
+    final cols = columns.clamp(Board.minCells, Board.maxCells);
+    final rws = rows.clamp(Board.minCells, Board.maxCells);
+    final innerW = area.width - padding.horizontal;
+    final innerH = area.height - padding.vertical;
+    return Size(
+      ((innerW - gap * (cols - 1)) / cols).clamp(48.0, 2000.0),
+      ((innerH - gap * (rws - 1)) / rws).clamp(48.0, 2000.0),
+    );
+  }
 
   static MainAxisAlignment _main(GridAlign a) => switch (a) {
     GridAlign.start => MainAxisAlignment.start,
@@ -42,10 +63,15 @@ class BoardGrid extends StatelessWidget {
       builder: (context, box) {
         final cols = columns.clamp(Board.minCells, Board.maxCells);
         final rws = rows.clamp(Board.minCells, Board.maxCells);
-        final innerW = box.maxWidth - padding.horizontal;
-        final innerH = box.maxHeight - padding.vertical;
-        final cellW = ((innerW - gap * (cols - 1)) / cols).clamp(48.0, 2000.0);
-        final cellH = ((innerH - gap * (rws - 1)) / rws).clamp(48.0, 2000.0);
+        final cell = cellSize(
+          box.biggest,
+          cols,
+          rws,
+          padding: padding,
+          gap: gap,
+        );
+        final cellW = cell.width;
+        final cellH = cell.height;
 
         final lines = <List<BoardCard>>[
           for (var i = 0; i < cards.length; i += cols)

@@ -6,18 +6,26 @@ import '../../../core/config/env.dart';
 import '../../../core/providers.dart';
 import '../../../core/theme/theme_mode.dart';
 import '../../../core/ui/app_icon.dart';
+import '../../../core/ui/board_symbol.dart';
 import '../domain/board.dart';
-import 'widgets/name_dialog.dart';
+import 'widgets/board_dialog.dart';
 import 'widgets/sync_indicator.dart';
 
 class BoardsPage extends ConsumerWidget {
   const BoardsPage({super.key});
 
   Future<void> _create(BuildContext context, WidgetRef ref) async {
-    final name = await showNameDialog(context);
-    if (name == null) return;
-    final id = await ref.read(boardsRepositoryProvider).createBoard(name);
-    if (context.mounted) context.go('/prancha/$id');
+    final existing = ref.read(boardsProvider).value ?? const <Board>[];
+    final details = await showBoardDialog(
+      context,
+      usedByOthers: existing.map((b) => b.icon),
+    );
+    if (details == null) return;
+    final id = await ref
+        .read(boardsRepositoryProvider)
+        .createBoard(details.name, icon: details.icon);
+    // Prancha nova abre já no modo de edição, pronta para o primeiro card.
+    if (context.mounted) context.go('/prancha/$id?editar=1');
   }
 
   @override
@@ -91,8 +99,8 @@ class _BoardTile extends ConsumerWidget {
               children: [
                 ListTile(
                   leading: const AppIcon(AppIcons.pencil),
-                  title: const Text('Renomear'),
-                  onTap: () => Navigator.of(ctx).pop('rename'),
+                  title: const Text('Nome e símbolo'),
+                  onTap: () => Navigator.of(ctx).pop('edit'),
                 ),
                 ListTile(
                   leading: AppIcon(AppIcons.trash, color: error),
@@ -107,9 +115,23 @@ class _BoardTile extends ConsumerWidget {
     );
     if (!context.mounted) return;
     switch (action) {
-      case 'rename':
-        final name = await showNameDialog(context, initial: board.name);
-        if (name != null) await repo.renameBoard(board.id, name);
+      case 'edit':
+        final others = (ref.read(boardsProvider).value ?? const <Board>[])
+            .where((b) => b.id != board.id)
+            .map((b) => b.icon);
+        final details = await showBoardDialog(
+          context,
+          initialName: board.name,
+          initialIcon: board.icon,
+          usedByOthers: others,
+        );
+        if (details != null) {
+          await repo.updateBoard(
+            board.id,
+            name: details.name,
+            icon: details.icon,
+          );
+        }
       case 'delete':
         await repo.deleteBoard(board.id);
     }
@@ -124,6 +146,16 @@ class _BoardTile extends ConsumerWidget {
         onLongPress: () => _options(context, ref),
         child: Stack(
           children: [
+            if (board.icon != null)
+              Positioned(
+                top: 18,
+                left: 20,
+                child: BoardSymbol(
+                  board.icon!,
+                  size: 36,
+                  color: theme.colorScheme.onSurface,
+                ),
+              ),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
               child: Align(

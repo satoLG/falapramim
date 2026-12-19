@@ -11,24 +11,34 @@ import 'widgets/card_editor_sheet.dart';
 
 /// A prancha em uso: tocar num card fala a palavra.
 /// O lápis liga o modo de edição, onde tocar abre o card para editar.
+/// Prancha recém-criada abre já editando ([startEditing]); prancha vazia
+/// mostra um botão grande para criar o primeiro card.
 class BoardPage extends ConsumerStatefulWidget {
-  const BoardPage({super.key, required this.boardId});
+  const BoardPage({
+    super.key,
+    required this.boardId,
+    this.startEditing = false,
+  });
 
   final String boardId;
+  final bool startEditing;
 
   @override
   ConsumerState<BoardPage> createState() => _BoardPageState();
 }
 
 class _BoardPageState extends ConsumerState<BoardPage> {
-  bool _editing = false;
+  late bool _editing = widget.startEditing;
+
+  void _newCard() {
+    setState(() => _editing = true);
+    showCardEditor(context, boardId: widget.boardId);
+  }
 
   @override
   Widget build(BuildContext context) {
     final board = ref.watch(boardProvider(widget.boardId)).value;
     final cards = ref.watch(cardsProvider(widget.boardId));
-    final scheme = Theme.of(context).colorScheme;
-
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
@@ -48,10 +58,10 @@ class _BoardPageState extends ConsumerState<BoardPage> {
               icon: const AppIcon(AppIcons.sliders),
             ),
           if (_editing)
-            IconButton.filled(
+            FilledIconAction(
+              icon: AppIcons.check,
               tooltip: 'Concluir',
               onPressed: () => setState(() => _editing = false),
-              icon: const AppIcon(AppIcons.check),
             )
           else
             IconButton(
@@ -62,10 +72,10 @@ class _BoardPageState extends ConsumerState<BoardPage> {
           const SizedBox(width: 8),
         ],
       ),
-      floatingActionButton: _editing
+      floatingActionButton: _editing && (cards.value?.isNotEmpty ?? false)
           ? FloatingActionButton(
               tooltip: 'Novo card',
-              onPressed: () => showCardEditor(context, boardId: widget.boardId),
+              onPressed: _newCard,
               child: const AppIcon(AppIcons.plus),
             )
           : null,
@@ -73,14 +83,7 @@ class _BoardPageState extends ConsumerState<BoardPage> {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('$e')),
         data: (list) {
-          if (list.isEmpty) {
-            return Center(
-              child: Text(
-                _editing ? 'Toque em + para criar um card' : 'Prancha vazia',
-                style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 18),
-              ),
-            );
-          }
+          if (list.isEmpty) return _FirstCard(onPressed: _newCard);
           return BoardGrid(
             cards: list,
             columns: board?.gridColumns ?? Board.defaultColumns,
@@ -97,6 +100,69 @@ class _BoardPageState extends ConsumerState<BoardPage> {
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+/// Prancha vazia: um botão grande, no lugar onde o primeiro card vai ficar.
+class _FirstCard extends StatelessWidget {
+  const _FirstCard({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Semantics(
+          button: true,
+          label: 'Criar o primeiro card',
+          excludeSemantics: true,
+          child: InkWell(
+            onTap: onPressed,
+            borderRadius: BorderRadius.circular(24),
+            child: Ink(
+              width: 220,
+              height: 220,
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainer,
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: scheme.outlineVariant, width: 2),
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    width: 72,
+                    height: 72,
+                    decoration: BoxDecoration(
+                      color: scheme.primary,
+                      shape: BoxShape.circle,
+                    ),
+                    alignment: Alignment.center,
+                    child: AppIcon(
+                      AppIcons.plus,
+                      size: 36,
+                      color: scheme.onPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Primeiro card',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                      color: scheme.onSurface,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

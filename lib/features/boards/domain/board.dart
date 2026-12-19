@@ -20,6 +20,7 @@ final class Board {
   const Board({
     required this.id,
     required this.name,
+    this.icon,
     this.gridColumns = defaultColumns,
     this.gridRows = defaultRows,
     this.alignX = GridAlign.center,
@@ -29,6 +30,9 @@ final class Board {
 
   final String id;
   final String name;
+
+  /// Símbolo escolhido (chave de `boardSymbols`); nulo nas pranchas antigas.
+  final String? icon;
   final int gridColumns;
   final int gridRows;
   final GridAlign alignX;
@@ -45,6 +49,7 @@ final class Board {
   factory Board.fromRow(Map<String, Object?> row) => Board(
     id: row['id'] as String,
     name: (row['name'] as String?) ?? '',
+    icon: row['icon'] as String?,
     gridColumns: _cells(row['grid_columns'], defaultColumns),
     gridRows: _cells(row['grid_rows'], defaultRows),
     alignX: GridAlign.parse(row['align_x']),

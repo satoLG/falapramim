@@ -10,6 +10,7 @@ final appSchema = Schema([
   const Table('boards', [
     Column.text('owner_id'),
     Column.text('name'),
+    Column.text('icon'),
     Column.integer('grid_columns'),
     Column.integer('grid_rows'),
     Column.text('align_x'),
@@ -28,6 +29,7 @@ final appSchema = Schema([
       Column.text('label'),
       Column.text('speech_text'),
       Column.text('image_id'),
+      Column.text('image_fit'),
       Column.text('audio_id'),
       Column.text('color'),
       Column.integer('position'),

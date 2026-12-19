@@ -59,7 +59,7 @@ void main() {
 
   test('toda escrita entra na fila de envio com dono e data', () async {
     final boardId = await repo.createBoard('Casa');
-    await repo.renameBoard(boardId, 'Minha casa');
+    await repo.updateBoard(boardId, name: 'Minha casa', icon: 'house');
 
     final batch = await db.getCrudBatch(limit: 10);
     final ops = batch!.crud;

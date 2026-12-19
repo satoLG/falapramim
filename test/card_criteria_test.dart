@@ -91,6 +91,37 @@ void main() {
     expect(image.width * image.height, greaterThan(label.width * label.height));
   });
 
+  testWidgets('por padrão a imagem preenche o topo de ponta a ponta', (
+    tester,
+  ) async {
+    const card = BoardCard(id: 'c', boardId: 'b', label: 'Pizza', imageId: 'img');
+    await _pumpCard(tester, card);
+    await tester.pumpAndSettle();
+
+    final tile = tester.getRect(find.byType(BoardCardTile));
+    final image = tester.getRect(find.byType(CardImage));
+    expect(image.width, tile.width);
+    expect(image.top, tile.top);
+    expect(tester.widget<CardImage>(find.byType(CardImage)).fit, BoxFit.cover);
+  });
+
+  testWidgets('imagem inteira fica dentro da margem do card', (tester) async {
+    const card = BoardCard(
+      id: 'c',
+      boardId: 'b',
+      label: 'Pizza',
+      imageId: 'img',
+      imageFit: ImageFit.contain,
+    );
+    await _pumpCard(tester, card);
+    await tester.pumpAndSettle();
+
+    final tile = tester.getRect(find.byType(BoardCardTile));
+    final image = tester.getRect(find.byType(CardImage));
+    expect(image.width, lessThan(tile.width));
+    expect(tester.widget<CardImage>(find.byType(CardImage)).fit, BoxFit.contain);
+  });
+
   test('prancha nova é grande: 2 colunas x 2 linhas', () {
     expect(Board.defaultColumns, 2);
     expect(Board.defaultRows, 2);

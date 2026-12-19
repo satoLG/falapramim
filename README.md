@@ -39,8 +39,10 @@ células e cada card ocupa uma. Com menos cards do que células, o
 alinhamento horizontal e vertical da prancha diz onde eles ficam; com mais,
 a prancha rola. Tudo isso fica no botão de grade, no modo de edição.
 
-O card tem regras que não mudam: imagem grande em cima, palavra embaixo em
-fonte grande e numa linha só (a fonte encolhe, a palavra não quebra).
+O card tem regras que não mudam: imagem grande em cima (por padrão
+preenchendo o topo todo; o editor sugere o tamanho de foto ideal para a
+grade), palavra embaixo em fonte grande e numa linha só (a fonte encolhe, a
+palavra não quebra).
 Os critérios completos estão em [CLAUDE.md](CLAUDE.md) e
 `test/card_criteria_test.dart` cobre cada um.
 

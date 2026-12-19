@@ -11,8 +11,10 @@ pranchas de comunicação) e o identificador técnico antigo do pacote
 O card é o centro do app. Estas regras não mudam sem decisão explícita do
 dono do projeto, mesmo num redesenho:
 
-1. **A imagem é o maior elemento do card e fica em cima.** Aparece inteira,
-   sem corte (`BoxFit.contain`).
+1. **A imagem é o maior elemento do card e fica em cima.** Por padrão
+   preenche o topo inteiro, de ponta a ponta (`BoxFit.cover`); cada card
+   pode trocar para imagem inteira (`BoxFit.contain`). O editor sugere o
+   tamanho de foto que encaixa na grade da prancha.
 2. **A palavra fica embaixo da imagem, em fonte grande**, proporcional à
    altura do card (hoje 22% da altura reservada para ela).
 3. **A palavra nunca quebra linha.** Uma linha só (`maxLines: 1`,
@@ -26,10 +28,18 @@ falhar, conserte o código, não o teste.
 
 ## Interface
 
-- Visual neutro e minimalista: tons de cinza, tema claro, escuro e
-  automático. A cor fica com o conteúdo (imagens e cores dos cards).
+- Visual neutro e minimalista: tons de cinza. Tema claro ou escuro; até a
+  pessoa escolher, segue o do aparelho. A cor fica com o conteúdo (imagens
+  e cores dos cards).
 - Ícones de ação são SVG, via `AppIcon` (`lib/core/ui/app_icon.dart`,
   arquivos em `assets/icons`). Não usar `Icons.*` nem emoji.
+- Botão de fundo cheio é sempre `FilledIconAction`, que pinta o ícone com a
+  cor de contraste do fundo. `IconButton.filled` direto deixa o ícone
+  quase invisível.
+- Cada prancha tem um símbolo (`assets/symbols`, catálogo em
+  `lib/core/ui/board_symbol.dart`). Há símbolos de sobra para não repetir.
+- Prancha nova abre no modo de edição; prancha vazia mostra um botão
+  grande para o primeiro card.
 - Textos da interface em português, curtos e diretos.
 
 ## Web
