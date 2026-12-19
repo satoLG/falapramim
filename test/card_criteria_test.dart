@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pranchas/core/providers.dart';
+import 'package:pranchas/core/theme/app_theme.dart';
 import 'package:pranchas/features/boards/domain/board.dart';
 import 'package:pranchas/features/boards/domain/board_card.dart';
 import 'package:pranchas/features/boards/presentation/widgets/board_card_tile.dart';
@@ -33,6 +34,7 @@ Future<void> _pumpCard(
         mediaBytesProvider('img').overrideWith((_) => Stream.value(_png)),
       ],
       child: MaterialApp(
+        theme: AppTheme.light(),
         home: Scaffold(
           body: Center(
             child: SizedBox.fromSize(
@@ -98,7 +100,7 @@ void main() {
     await _pumpCard(tester, card);
     await tester.pumpAndSettle();
 
-    final tile = tester.getRect(find.byType(Card));
+    final tile = tester.getRect(find.byType(BoardCardTile));
     final image = tester.getRect(find.byType(CardImage));
     expect(image.width, tile.width);
     expect(image.top, tile.top);
@@ -116,7 +118,7 @@ void main() {
     await _pumpCard(tester, card);
     await tester.pumpAndSettle();
 
-    final tile = tester.getRect(find.byType(Card));
+    final tile = tester.getRect(find.byType(BoardCardTile));
     final image = tester.getRect(find.byType(CardImage));
     expect(image.width, lessThan(tile.width));
     expect(tester.widget<CardImage>(find.byType(CardImage)).fit, BoxFit.contain);
