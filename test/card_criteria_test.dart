@@ -98,7 +98,7 @@ void main() {
     await _pumpCard(tester, card);
     await tester.pumpAndSettle();
 
-    final tile = tester.getRect(find.byType(BoardCardTile));
+    final tile = tester.getRect(find.byType(Card));
     final image = tester.getRect(find.byType(CardImage));
     expect(image.width, tile.width);
     expect(image.top, tile.top);
@@ -116,7 +116,7 @@ void main() {
     await _pumpCard(tester, card);
     await tester.pumpAndSettle();
 
-    final tile = tester.getRect(find.byType(BoardCardTile));
+    final tile = tester.getRect(find.byType(Card));
     final image = tester.getRect(find.byType(CardImage));
     expect(image.width, lessThan(tile.width));
     expect(tester.widget<CardImage>(find.byType(CardImage)).fit, BoxFit.contain);
