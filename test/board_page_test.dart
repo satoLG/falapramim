@@ -172,7 +172,7 @@ void main() {
     final tts = FakeTts();
     final recorded = FakeRecorded();
     final speech = SpeechService(tts, recorded: recorded);
-    final key = neuralKey('pt-BR-FranciscaNeural', 'Pão');
+    final key = neuralKey('pt-BR-Chirp3-HD-Kore', 'Pão');
 
     await speech.sayCard(
       BoardCard(
@@ -220,7 +220,7 @@ void main() {
         boardId: 'b',
         label: 'Pão',
         ttsAudioId: 'neural',
-        ttsKey: neuralKey('pt-BR-FranciscaNeural', 'Pão'),
+        ttsKey: neuralKey('pt-BR-Chirp3-HD-Kore', 'Pão'),
       ),
     );
 

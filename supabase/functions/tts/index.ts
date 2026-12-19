@@ -1,20 +1,20 @@
-// Gera a fala de um card com uma voz neural da Azure (pt-BR).
+// Gera a fala de um card com uma voz neural do Google Cloud (pt-BR).
 //
-// Entrada (POST JSON): { "text": "Eu quero pão", "voice": "pt-BR-FranciscaNeural" }
+// Entrada (POST JSON): { "text": "Eu quero pão", "voice": "pt-BR-Chirp3-HD-Kore" }
 // Saída: MP3 (application/octet-stream).
 //
-// Só aceita usuários logados no app. A chave da Azure fica nos segredos
-// AZURE_SPEECH_KEY e AZURE_SPEECH_REGION do Supabase, nunca no app.
+// Só aceita usuários logados no app. A chave do Google fica no segredo
+// GOOGLE_TTS_KEY do Supabase, nunca no app.
 //
 // Cache: cada fala gerada fica no bucket privado `tts-cache`, com nome
 // `<voz>/<sha256 do texto>.mp3`. Se alguém (qualquer usuário) pedir o mesmo
-// texto com a mesma voz, devolve o arquivo sem chamar a Azure.
+// texto com a mesma voz, devolve o arquivo sem chamar o Google.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const MAX_CHARS = 200;
 const CACHE_BUCKET = "tts-cache";
-const DEFAULT_VOICE = "pt-BR-FranciscaNeural";
-const VOICE_PATTERN = /^pt-BR-[A-Za-z]+Neural$/;
+const DEFAULT_VOICE = "pt-BR-Chirp3-HD-Kore";
+const VOICE_PATTERN = /^pt-BR-[A-Za-z0-9-]+$/;
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -29,15 +29,6 @@ function fail(status: number, message: string): Response {
     status,
     headers: { ...cors, "Content-Type": "application/json" },
   });
-}
-
-function escapeXml(text: string): string {
-  return text
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&apos;");
 }
 
 /// Texto comparável: espaços normalizados e forma Unicode única (NFC), para
@@ -103,35 +94,30 @@ Deno.serve(async (req) => {
   const cached = await admin.storage.from(CACHE_BUCKET).download(path);
   if (cached.data) return audio(await cached.data.arrayBuffer(), "hit");
 
-  // 2. Azure.
-  const key = Deno.env.get("AZURE_SPEECH_KEY");
-  const region = Deno.env.get("AZURE_SPEECH_REGION");
-  if (!key || !region) return fail(503, "voz neural não configurada");
+  // 2. Google.
+  const key = Deno.env.get("GOOGLE_TTS_KEY");
+  if (!key) return fail(503, "voz neural não configurada");
 
-  const ssml =
-    `<speak version="1.0" xml:lang="pt-BR">` +
-    `<voice name="${voice}">${escapeXml(text)}</voice></speak>`;
-
-  const azure = await fetch(
-    `https://${region}.tts.speech.microsoft.com/cognitiveservices/v1`,
+  const google = await fetch(
+    "https://texttospeech.googleapis.com/v1/text:synthesize",
     {
       method: "POST",
-      headers: {
-        "Ocp-Apim-Subscription-Key": key,
-        "Content-Type": "application/ssml+xml",
-        "X-Microsoft-OutputFormat": "audio-24khz-48kbitrate-mono-mp3",
-        "User-Agent": "falapramim",
-      },
-      body: ssml,
+      headers: { "Content-Type": "application/json", "X-Goog-Api-Key": key },
+      body: JSON.stringify({
+        input: { text },
+        voice: { languageCode: "pt-BR", name: voice },
+        audioConfig: { audioEncoding: "MP3", sampleRateHertz: 24000 },
+      }),
     },
   );
-  if (!azure.ok) {
-    console.error("azure", azure.status, await azure.text());
-    // 429: limite do plano grátis no mês; o app cai na voz do aparelho.
-    return fail(azure.status === 429 ? 429 : 502, `azure ${azure.status}`);
+  if (!google.ok) {
+    console.error("google", google.status, await google.text());
+    // 429: cota estourada; o app cai na voz do aparelho.
+    return fail(google.status === 429 ? 429 : 502, `google ${google.status}`);
   }
-
-  const bytes = await azure.arrayBuffer();
+  const { audioContent } = await google.json();
+  if (typeof audioContent !== "string") return fail(502, "google sem áudio");
+  const bytes = Uint8Array.from(atob(audioContent), (c) => c.charCodeAt(0)).buffer;
   const saved = await admin.storage
     .from(CACHE_BUCKET)
     .upload(path, bytes, { contentType: "audio/mpeg", upsert: true });

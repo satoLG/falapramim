@@ -45,8 +45,8 @@ void main() {
   });
 
   test('chave da fala neural guarda voz e texto', () {
-    final key = neuralKey('pt-BR-AntonioNeural', 'Eu quero | pão');
-    expect(neuralKeyVoice(key), 'pt-BR-AntonioNeural');
+    final key = neuralKey('pt-BR-Chirp3-HD-Charon', 'Eu quero | pão');
+    expect(neuralKeyVoice(key), 'pt-BR-Chirp3-HD-Charon');
     expect(neuralKeyText(key), 'Eu quero | pão');
     expect(neuralKeyText(null), isNull);
   });

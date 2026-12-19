@@ -40,7 +40,7 @@ final cardsProvider = StreamProvider.family<List<BoardCard>, String>(
   (ref, boardId) => ref.watch(boardsRepositoryProvider).watchCards(boardId),
 );
 
-/// Fala por voz neural (Azure); nulo sem backend e nos testes.
+/// Fala por voz neural (Google); nulo sem backend e nos testes.
 final neuralVoiceProvider = Provider<NeuralVoiceSync?>((_) => null);
 
 final mediaBytesProvider = StreamProvider.family<Uint8List?, String>(

@@ -1,8 +1,8 @@
-/// Vozes neurais da Azure oferecidas no app (id → nome).
+/// Vozes neurais do Google (Chirp 3 HD) oferecidas no app (id → nome).
 const neuralVoices = <String, String>{
-  'pt-BR-FranciscaNeural': 'Francisca',
-  'pt-BR-ThalitaMultilingualNeural': 'Thalita',
-  'pt-BR-AntonioNeural': 'Antonio',
+  'pt-BR-Chirp3-HD-Kore': 'Kore',
+  'pt-BR-Chirp3-HD-Aoede': 'Aoede',
+  'pt-BR-Chirp3-HD-Charon': 'Charon',
 };
 
 /// Uma voz oferecida pelo aparelho (ou pelo navegador, no web).
@@ -52,13 +52,13 @@ final class VoiceSettings {
   /// Multiplicador da velocidade normal do aparelho (0,5 a 1,5).
   final double speed;
 
-  /// Usar a fala gerada por voz neural (Azure) quando o card tiver.
+  /// Usar a fala gerada por voz neural (Google) quando o card tiver.
   final bool neural;
 
   /// Voz neural usada para gerar falas novas (ver [neuralVoices]).
   final String neuralVoice;
 
-  static const defaultNeuralVoice = 'pt-BR-FranciscaNeural';
+  static const defaultNeuralVoice = 'pt-BR-Chirp3-HD-Kore';
 
   static const minSpeed = 0.5;
   static const maxSpeed = 1.5;

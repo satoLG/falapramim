@@ -16,7 +16,7 @@ abstract interface class NeuralSynth {
   Future<Uint8List?> synthesize(String text, String voice);
 }
 
-/// Pede a fala à função `tts` do Supabase, que fala com a Azure.
+/// Pede a fala à função `tts` do Supabase, que fala com o Google.
 final class SupabaseNeuralSynth implements NeuralSynth {
   SupabaseNeuralSynth(this._client);
 
