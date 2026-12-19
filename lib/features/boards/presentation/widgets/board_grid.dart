@@ -100,6 +100,7 @@ class BoardGrid extends StatelessWidget {
           ],
         ];
 
+        final innerH = box.maxHeight - padding.vertical;
         if (contentH <= innerH + 0.5) {
           return Padding(
             padding: padding,
