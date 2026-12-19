@@ -49,6 +49,17 @@ jobs:
           --base-href "/${{ github.event.repository.name }}/"
           --dart-define-from-file=env.json
 
+      # O GitHub Pages manda o navegador guardar cada arquivo por 10 min.
+      # Marcando o código com a versão do commit, quem abre o app recebe a
+      # versão nova assim que o index.html atualiza, sem misturar versões.
+      - name: Marca os arquivos com a versão
+        run: |
+          v="${GITHUB_SHA::8}"
+          sed -i "s|flutter_bootstrap.js|flutter_bootstrap.js?v=$v|" build/web/index.html
+          sed -i "s|main.dart.js|main.dart.js?v=$v|g" build/web/flutter_bootstrap.js
+          grep -q "flutter_bootstrap.js?v=$v" build/web/index.html
+          grep -q "main.dart.js?v=$v" build/web/flutter_bootstrap.js
+
       # Rotas são por hash (#/), mas um 404.html evita página em branco
       # se alguém abrir um caminho direto.
       - run: cp build/web/index.html build/web/404.html
