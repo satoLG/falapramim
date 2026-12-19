@@ -76,3 +76,7 @@ Para ter certeza de que nada é cobrado:
   guarda como `tts_audio_id`, junto com o texto e a voz usados. Se a
   palavra, a fala ou a voz mudarem, gera de novo.
 - Ordem ao tocar o card: voz gravada → voz neural → voz do aparelho.
+- Cache compartilhado: cada fala gerada fica no bucket privado `tts-cache`
+  do Supabase (`<voz>/<sha256 do texto>.mp3`). Mesmo texto com a mesma voz,
+  de qualquer pessoa, sai do cache sem chamar a Azure; só palavras novas
+  gastam a cota. A resposta traz `X-Cache: hit` ou `miss`.

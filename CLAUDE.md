@@ -56,7 +56,9 @@ falhar, conserte o código, não o teste.
   MP3 da fala do card; o app guarda em `tts_audio_id` com `tts_key`
   (`voz|texto`) e refaz quando o texto ou a voz mudam. Ordem ao tocar:
   gravada → neural → aparelho. A chave da Azure só existe nos segredos do
-  Supabase.
+  Supabase. A função guarda cada fala no bucket privado `tts-cache`
+  (voz + hash do texto) e reaproveita para qualquer pessoa: a Azure só é
+  chamada para texto novo.
 
 ## Web
 
