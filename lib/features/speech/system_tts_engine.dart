@@ -34,7 +34,7 @@ final class SystemTtsEngine implements TtsEngine {
                 locale: '${item['locale'] ?? ''}',
               ),
       ];
-      if (list.isNotEmpty) return list;
+      if (list.isNotEmpty) return uniqueVoices(list);
       await Future<void>.delayed(const Duration(milliseconds: 200));
     }
     return const [];
@@ -47,7 +47,7 @@ final class SystemTtsEngine implements TtsEngine {
     final available = await voices();
     TtsVoice? voice;
     if (settings.voiceName != null) {
-      voice = available.where((v) => v.name == settings.voiceName).firstOrNull;
+      voice = available.where((v) => v.id == settings.voiceName).firstOrNull;
     }
     voice ??= pickBestVoice(available);
 

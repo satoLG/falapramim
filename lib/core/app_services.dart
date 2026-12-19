@@ -8,7 +8,7 @@ import '../features/media/local_storage.dart';
 import '../features/media/media_store.dart';
 import '../features/media/remote_storage.dart';
 import '../features/speech/speech_service.dart';
-import '../features/speech/system_tts_engine.dart';
+import '../features/speech/device_tts.dart';
 import '../features/sync/sync_controller.dart';
 import 'config/env.dart';
 import 'db/database.dart';
@@ -73,7 +73,7 @@ final class AppServices {
       boards: BoardsRepository(db, media, () => auth.userId),
       media: media,
       speech: SpeechService(
-        SystemTtsEngine(),
+        createDeviceTts(),
         recorded: MediaAudioPlayer(media),
       ),
       sync: sync,

@@ -32,6 +32,17 @@ void main() {
     });
   });
 
+  test('lista sem vozes repetidas; nomes iguais ganham número', () {
+    final list = uniqueVoices(const [
+      TtsVoice(id: 'a', name: 'Luciana', locale: 'pt-BR'),
+      TtsVoice(id: 'a', name: 'Luciana', locale: 'pt-BR'),
+      TtsVoice(id: 'b', name: 'Luciana', locale: 'pt-BR'),
+      TtsVoice(id: 'c', name: 'Joana', locale: 'pt-PT'),
+    ]);
+    expect(list.map((v) => v.name), ['Luciana 1', 'Luciana 2', 'Joana']);
+    expect(list.map((v) => v.id), ['a', 'b', 'c']);
+  });
+
   group('tipo do áudio pelos bytes', () {
     Uint8List b(List<int> v) => Uint8List.fromList(v);
 

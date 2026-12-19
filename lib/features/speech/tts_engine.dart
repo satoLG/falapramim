@@ -1,7 +1,13 @@
 /// Uma voz oferecida pelo aparelho (ou pelo navegador, no web).
 final class TtsVoice {
-  const TtsVoice({required this.name, required this.locale});
+  const TtsVoice({required this.name, required this.locale, String? id})
+    : id = id ?? name;
 
+  /// Identifica a voz sem ambiguidade (no web, o `voiceURI`). Duas vozes
+  /// podem ter o mesmo nome, como a Luciana compacta e a aprimorada.
+  final String id;
+
+  /// Nome para mostrar.
   final String name;
 
   /// Idioma e região, como o aparelho informa (`pt-BR`, `pt_BR`...).
@@ -15,17 +21,18 @@ final class TtsVoice {
 
   @override
   bool operator ==(Object other) =>
-      other is TtsVoice && other.name == name && other.locale == locale;
+      other is TtsVoice && other.id == id && other.locale == locale;
 
   @override
-  int get hashCode => Object.hash(name, locale);
+  int get hashCode => Object.hash(id, locale);
 }
 
 /// Voz e velocidade escolhidas neste aparelho.
 final class VoiceSettings {
   const VoiceSettings({this.voiceName, this.voiceLocale, this.speed = 0.9});
 
-  /// Voz escolhida pela pessoa; nula = o app escolhe a melhor em pt-BR.
+  /// Id da voz escolhida ([TtsVoice.id]); nulo = o app escolhe a melhor
+  /// em pt-BR.
   final String? voiceName;
   final String? voiceLocale;
 
@@ -42,7 +49,7 @@ final class VoiceSettings {
   );
 
   VoiceSettings withVoice(TtsVoice? voice) => VoiceSettings(
-    voiceName: voice?.name,
+    voiceName: voice?.id,
     voiceLocale: voice?.locale,
     speed: speed,
   );
@@ -53,7 +60,7 @@ final class VoiceSettings {
 /// qualquer português; sem português, nenhuma.
 TtsVoice? pickBestVoice(List<TtsVoice> voices) {
   int score(TtsVoice v) {
-    final name = v.name.toLowerCase();
+    final name = '${v.name} ${v.id}'.toLowerCase();
     var s = 0;
     if (v.isBrazilian) s += 100;
     if (!v.isPortuguese) s -= 1000;
@@ -81,6 +88,33 @@ TtsVoice? pickBestVoice(List<TtsVoice> voices) {
   if (portuguese.isEmpty) return null;
   portuguese.sort((a, b) => score(b).compareTo(score(a)));
   return portuguese.first;
+}
+
+/// Tira vozes repetidas (mesmo id), mantendo a ordem. Se sobrarem nomes
+/// iguais com ids diferentes, numera para dar para distinguir na lista.
+List<TtsVoice> uniqueVoices(Iterable<TtsVoice> voices) {
+  final seen = <String>{};
+  final unique = [
+    for (final v in voices)
+      if (seen.add('${v.id}|${v.locale}')) v,
+  ];
+  final counts = <String, int>{};
+  for (final v in unique) {
+    counts.update('${v.name}|${v.tag}', (n) => n + 1, ifAbsent: () => 1);
+  }
+  final index = <String, int>{};
+  return [
+    for (final v in unique)
+      if ((counts['${v.name}|${v.tag}'] ?? 1) > 1)
+        TtsVoice(
+          id: v.id,
+          locale: v.locale,
+          name:
+              '${v.name} ${index.update('${v.name}|${v.tag}', (n) => n + 1, ifAbsent: () => 1)}',
+        )
+      else
+        v,
+  ];
 }
 
 /// Um jeito de transformar texto em fala.

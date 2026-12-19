@@ -118,7 +118,7 @@ class _VoiceSheetState extends ConsumerState<_VoiceSheet> {
                         _VoiceTile(
                           title: v.name,
                           subtitle: v.tag,
-                          selected: settings.voiceName == v.name,
+                          selected: settings.voiceName == v.id,
                           onTap: () => _choose(v),
                         ),
                       if (portuguese.isNotEmpty)
