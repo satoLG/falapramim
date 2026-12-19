@@ -199,6 +199,37 @@ final class BoardsRepository {
     ),
   );
 
+  /// Guarda a fala gerada por voz neural, com a chave `voz|texto`.
+  Future<void> setCardNeuralAudio(
+    String cardId,
+    Uint8List bytes, {
+    required String key,
+  }) => _media.save(
+    bytes,
+    mediaType: 'audio/mpeg',
+    link: (tx, mediaId) => tx.execute(
+      'UPDATE cards SET tts_audio_id = ?, tts_key = ?, updated_at = ? '
+      'WHERE id = ?',
+      [mediaId, key, nowUtc(), cardId],
+    ),
+  );
+
+  /// Cards que ainda não têm voz gravada (candidatos à fala neural).
+  Future<List<BoardCard>> cardsWithoutRecording() async {
+    final rows = await _db.getAll(
+      'SELECT * FROM cards WHERE deleted_at IS NULL AND audio_id IS NULL',
+    );
+    return rows.map(BoardCard.fromRow).toList();
+  }
+
+  Future<BoardCard?> getCard(String id) async {
+    final row = await _db.getOptional(
+      'SELECT * FROM cards WHERE id = ? AND deleted_at IS NULL',
+      [id],
+    );
+    return row == null ? null : BoardCard.fromRow(row);
+  }
+
   /// Tira a gravação do card; ele volta a falar com a voz automática.
   Future<void> clearCardAudio(String cardId) => _db.execute(
     'UPDATE cards SET audio_id = NULL, updated_at = ? WHERE id = ?',

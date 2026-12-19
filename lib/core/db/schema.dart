@@ -31,6 +31,8 @@ final appSchema = Schema([
       Column.text('image_id'),
       Column.text('image_fit'),
       Column.text('audio_id'),
+      Column.text('tts_audio_id'),
+      Column.text('tts_key'),
       Column.text('color'),
       Column.integer('position'),
       Column.text('created_at'),

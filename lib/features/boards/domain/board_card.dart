@@ -20,6 +20,8 @@ final class BoardCard {
     this.imageId,
     this.imageFit = ImageFit.cover,
     this.audioId,
+    this.ttsAudioId,
+    this.ttsKey,
     this.color,
     this.position = 0,
   });
@@ -34,6 +36,11 @@ final class BoardCard {
   final ImageFit imageFit;
   final String? audioId;
 
+  /// Fala gerada por voz neural e o que foi usado para gerá-la
+  /// (`voz|texto`, ver [neuralKey]).
+  final String? ttsAudioId;
+  final String? ttsKey;
+
   /// Cor de fundo em ARGB hexadecimal (ex.: `FFFFE082`).
   final String? color;
   final int position;
@@ -46,6 +53,8 @@ final class BoardCard {
     imageId: row['image_id'] as String?,
     imageFit: ImageFit.parse(row['image_fit']),
     audioId: row['audio_id'] as String?,
+    ttsAudioId: row['tts_audio_id'] as String?,
+    ttsKey: row['tts_key'] as String?,
     color: row['color'] as String?,
     position: (row['position'] as int?) ?? 0,
   );
@@ -55,9 +64,30 @@ final class BoardCard {
     return (custom == null || custom.isEmpty) ? label : custom;
   }
 
+  /// A fala neural ainda corresponde ao texto atual do card.
+  bool get hasFreshNeural =>
+      ttsAudioId != null && neuralKeyText(ttsKey) == spokenText;
+
   int? get colorValue {
     final hex = color;
     if (hex == null) return null;
     return int.tryParse(hex, radix: 16);
   }
+}
+
+/// Chave da fala neural: a voz e o texto usados para gerá-la.
+String neuralKey(String voice, String text) => '$voice|$text';
+
+/// Voz de uma chave de fala neural.
+String? neuralKeyVoice(String? key) {
+  if (key == null) return null;
+  final i = key.indexOf('|');
+  return i < 0 ? null : key.substring(0, i);
+}
+
+/// Texto de uma chave de fala neural.
+String? neuralKeyText(String? key) {
+  if (key == null) return null;
+  final i = key.indexOf('|');
+  return i < 0 ? null : key.substring(i + 1);
 }

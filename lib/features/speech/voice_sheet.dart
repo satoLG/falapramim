@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -73,6 +75,43 @@ class _VoiceSheetState extends ConsumerState<_VoiceSheet> {
                 ),
               ],
             ),
+            if (ref.read(neuralVoiceProvider) != null) ...[
+              const Divider(),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Voz neural nos cards'),
+                subtitle: const Text(
+                  'Gerada na internet ao salvar o card; depois toca sem '
+                  'internet. Até lá, usa a voz do aparelho.',
+                ),
+                value: settings.neural,
+                onChanged: (on) async {
+                  await ref.read(voiceSettingsProvider.notifier).setNeural(on);
+                  if (on) unawaited(ref.read(neuralVoiceProvider)?.backfill());
+                },
+              ),
+              if (settings.neural)
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final entry in neuralVoices.entries)
+                      ChoiceChip(
+                        label: Text(entry.value),
+                        selected: settings.neuralVoice == entry.key,
+                        onSelected: (_) async {
+                          await ref
+                              .read(voiceSettingsProvider.notifier)
+                              .setNeuralVoice(entry.key);
+                          unawaited(
+                            ref
+                                .read(neuralVoiceProvider)
+                                ?.backfill(allVoices: true),
+                          );
+                        },
+                      ),
+                  ],
+                ),
+            ],
             const Divider(),
             Flexible(
               child: FutureBuilder<List<TtsVoice>>(

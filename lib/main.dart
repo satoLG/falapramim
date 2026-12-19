@@ -27,6 +27,14 @@ Future<void> main() async {
   unawaited(
     services.speech.configure(VoiceSettingsController.load(preferences)),
   );
+  // Gera a fala neural que faltar (cards criados offline ou em aparelho
+  // sem a voz). Espera a abertura e a primeira sincronização.
+  final neural = services.neural;
+  if (neural != null) {
+    unawaited(
+      Future<void>.delayed(const Duration(seconds: 8), neural.backfill),
+    );
+  }
 
   runApp(
     ProviderScope(
@@ -37,6 +45,7 @@ Future<void> main() async {
         boardsRepositoryProvider.overrideWithValue(services.boards),
         mediaStoreProvider.overrideWithValue(services.media),
         speechProvider.overrideWithValue(services.speech),
+        neuralVoiceProvider.overrideWithValue(services.neural),
       ],
       child: const PranchasApp(),
     ),

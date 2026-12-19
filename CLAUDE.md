@@ -52,6 +52,11 @@ falhar, conserte o código, não o teste.
   e sincroniza entre aparelhos pela mesma fila das imagens. Grava em AAC;
   navegador que não grava AAC grava WAV. Nada de Opus/WebM, que não toca
   em todo iPhone.
+- Voz neural (Azure, `docs/voz-azure.md`): a função `tts` do Supabase gera
+  MP3 da fala do card; o app guarda em `tts_audio_id` com `tts_key`
+  (`voz|texto`) e refaz quando o texto ou a voz mudam. Ordem ao tocar:
+  gravada → neural → aparelho. A chave da Azure só existe nos segredos do
+  Supabase.
 
 ## Web
 

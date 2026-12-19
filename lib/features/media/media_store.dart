@@ -48,6 +48,9 @@ final class MediaStore {
     UNION
     SELECT audio_id AS id FROM cards
       WHERE audio_id IS NOT NULL AND deleted_at IS NULL
+    UNION
+    SELECT tts_audio_id AS id FROM cards
+      WHERE tts_audio_id IS NOT NULL AND deleted_at IS NULL
   ''';
 
   Future<void> start() => _queue.startSync();

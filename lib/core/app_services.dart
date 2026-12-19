@@ -9,6 +9,7 @@ import '../features/media/media_store.dart';
 import '../features/media/remote_storage.dart';
 import '../features/speech/speech_service.dart';
 import '../features/speech/device_tts.dart';
+import '../features/speech/neural_voice.dart';
 import '../features/sync/sync_controller.dart';
 import 'config/env.dart';
 import 'db/database.dart';
@@ -23,6 +24,7 @@ final class AppServices {
     required this.media,
     required this.speech,
     required this.sync,
+    this.neural,
   });
 
   final PowerSyncDatabase db;
@@ -31,6 +33,9 @@ final class AppServices {
   final MediaStore media;
   final SpeechService speech;
   final SyncController? sync;
+
+  /// Fala por voz neural; nulo sem backend.
+  final NeuralVoiceSync? neural;
 
   static Future<AppServices> init() async {
     final withBackend = Env.hasBackend;
@@ -67,16 +72,21 @@ final class AppServices {
       supabase: supabase,
     )..start();
 
+    final boards = BoardsRepository(db, media, () => auth.userId);
+    final speech = SpeechService(
+      createDeviceTts(),
+      recorded: MediaAudioPlayer(media),
+    );
     return AppServices(
       db: db,
       auth: auth,
-      boards: BoardsRepository(db, media, () => auth.userId),
+      boards: boards,
       media: media,
-      speech: SpeechService(
-        createDeviceTts(),
-        recorded: MediaAudioPlayer(media),
-      ),
+      speech: speech,
       sync: sync,
+      neural: supabase == null
+          ? null
+          : NeuralVoiceSync(boards, SupabaseNeuralSynth(supabase), speech),
     );
   }
 }

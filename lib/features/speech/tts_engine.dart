@@ -1,3 +1,10 @@
+/// Vozes neurais da Azure oferecidas no app (id → nome).
+const neuralVoices = <String, String>{
+  'pt-BR-FranciscaNeural': 'Francisca',
+  'pt-BR-ThalitaMultilingualNeural': 'Thalita',
+  'pt-BR-AntonioNeural': 'Antonio',
+};
+
 /// Uma voz oferecida pelo aparelho (ou pelo navegador, no web).
 final class TtsVoice {
   const TtsVoice({required this.name, required this.locale, String? id})
@@ -29,7 +36,13 @@ final class TtsVoice {
 
 /// Voz e velocidade escolhidas neste aparelho.
 final class VoiceSettings {
-  const VoiceSettings({this.voiceName, this.voiceLocale, this.speed = 0.9});
+  const VoiceSettings({
+    this.voiceName,
+    this.voiceLocale,
+    this.speed = 0.9,
+    this.neural = true,
+    this.neuralVoice = defaultNeuralVoice,
+  });
 
   /// Id da voz escolhida ([TtsVoice.id]); nulo = o app escolhe a melhor
   /// em pt-BR.
@@ -39,19 +52,32 @@ final class VoiceSettings {
   /// Multiplicador da velocidade normal do aparelho (0,5 a 1,5).
   final double speed;
 
+  /// Usar a fala gerada por voz neural (Azure) quando o card tiver.
+  final bool neural;
+
+  /// Voz neural usada para gerar falas novas (ver [neuralVoices]).
+  final String neuralVoice;
+
+  static const defaultNeuralVoice = 'pt-BR-FranciscaNeural';
+
   static const minSpeed = 0.5;
   static const maxSpeed = 1.5;
 
-  VoiceSettings copyWith({double? speed}) => VoiceSettings(
-    voiceName: voiceName,
-    voiceLocale: voiceLocale,
-    speed: speed ?? this.speed,
-  );
+  VoiceSettings copyWith({double? speed, bool? neural, String? neuralVoice}) =>
+      VoiceSettings(
+        voiceName: voiceName,
+        voiceLocale: voiceLocale,
+        speed: speed ?? this.speed,
+        neural: neural ?? this.neural,
+        neuralVoice: neuralVoice ?? this.neuralVoice,
+      );
 
   VoiceSettings withVoice(TtsVoice? voice) => VoiceSettings(
     voiceName: voice?.id,
     voiceLocale: voice?.locale,
     speed: speed,
+    neural: neural,
+    neuralVoice: neuralVoice,
   );
 }
 

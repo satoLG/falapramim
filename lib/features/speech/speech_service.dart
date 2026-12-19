@@ -15,8 +15,9 @@ abstract interface class RecordedAudioPlayer {
   Future<void> stop();
 }
 
-/// Decide como um card fala: áudio gravado quando existe e já está no
-/// aparelho, senão o texto do card na voz escolhida.
+/// Decide como um card fala, nesta ordem: voz gravada, fala gerada por voz
+/// neural (se ligada e ainda igual ao texto do card), voz do aparelho.
+/// Cada etapa só vale se o arquivo já está no aparelho.
 final class SpeechService {
   SpeechService(this._engine, {this._recorded});
 
@@ -26,9 +27,15 @@ final class SpeechService {
   Future<void> sayCard(BoardCard card) async {
     final audioId = card.audioId;
     final recorded = _recorded;
-    if (audioId != null && recorded != null) {
-      await _engine.stop();
-      if (await recorded.play(audioId)) return;
+    if (recorded != null) {
+      final neuralId = settings.neural && card.hasFreshNeural
+          ? card.ttsAudioId
+          : null;
+      for (final id in [audioId, neuralId]) {
+        if (id == null) continue;
+        await _engine.stop();
+        if (await recorded.play(id)) return;
+      }
     }
     await say(card.spokenText);
   }
@@ -52,7 +59,12 @@ final class SpeechService {
 
   Future<List<TtsVoice>> voices() => _engine.voices();
 
+  /// Configuração em uso neste aparelho.
+  VoiceSettings get settings => _settings;
+  VoiceSettings _settings = const VoiceSettings();
+
   Future<void> configure(VoiceSettings settings) async {
+    _settings = settings;
     _activeVoice = await _engine.configure(settings);
   }
 

@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pranchas/features/audio/audio_format.dart';
+import 'package:pranchas/features/boards/domain/board_card.dart';
 import 'package:pranchas/features/speech/tts_engine.dart';
 
 void main() {
@@ -41,6 +42,13 @@ void main() {
     ]);
     expect(list.map((v) => v.name), ['Luciana 1', 'Luciana 2', 'Joana']);
     expect(list.map((v) => v.id), ['a', 'b', 'c']);
+  });
+
+  test('chave da fala neural guarda voz e texto', () {
+    final key = neuralKey('pt-BR-AntonioNeural', 'Eu quero | pão');
+    expect(neuralKeyVoice(key), 'pt-BR-AntonioNeural');
+    expect(neuralKeyText(key), 'Eu quero | pão');
+    expect(neuralKeyText(null), isNull);
   });
 
   group('tipo do áudio pelos bytes', () {

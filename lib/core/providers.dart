@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:powersync/powersync.dart';
 
+import '../features/speech/neural_voice.dart';
 import '../features/auth/data/auth_repository.dart';
 import '../features/boards/data/boards_repository.dart';
 import '../features/boards/domain/board.dart';
@@ -38,6 +39,9 @@ final boardProvider = StreamProvider.family<Board?, String>(
 final cardsProvider = StreamProvider.family<List<BoardCard>, String>(
   (ref, boardId) => ref.watch(boardsRepositoryProvider).watchCards(boardId),
 );
+
+/// Fala por voz neural (Azure); nulo sem backend e nos testes.
+final neuralVoiceProvider = Provider<NeuralVoiceSync?>((_) => null);
 
 final mediaBytesProvider = StreamProvider.family<Uint8List?, String>(
   (ref, mediaId) => ref.watch(mediaStoreProvider).watch(mediaId),

@@ -197,6 +197,9 @@ class _CardEditorSheetState extends ConsumerState<CardEditorSheet> {
     } else if (_removeAudio && widget.card?.audioId != null) {
       await repo.clearCardAudio(cardId);
     }
+    // Fala neural em segundo plano; até chegar, o card usa a voz do aparelho.
+    final neural = ref.read(neuralVoiceProvider);
+    if (neural != null) unawaited(neural.ensureById(cardId));
     if (mounted) Navigator.of(context).pop();
   }
 

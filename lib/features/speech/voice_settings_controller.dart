@@ -11,6 +11,8 @@ class VoiceSettingsController extends Notifier<VoiceSettings> {
   static const _name = 'voice_name';
   static const _locale = 'voice_locale';
   static const _speed = 'voice_speed';
+  static const _neural = 'voice_neural';
+  static const _neuralVoice = 'voice_neural_name';
 
   static VoiceSettings load(SharedPreferences? prefs) => VoiceSettings(
     voiceName: prefs?.getString(_name),
@@ -19,6 +21,10 @@ class VoiceSettingsController extends Notifier<VoiceSettings> {
       VoiceSettings.minSpeed,
       VoiceSettings.maxSpeed,
     ),
+    neural: prefs?.getBool(_neural) ?? true,
+    neuralVoice: neuralVoices.containsKey(prefs?.getString(_neuralVoice))
+        ? prefs!.getString(_neuralVoice)!
+        : VoiceSettings.defaultNeuralVoice,
   );
 
   @override
@@ -33,6 +39,11 @@ class VoiceSettingsController extends Notifier<VoiceSettings> {
     ),
   );
 
+  Future<void> setNeural(bool on) => _apply(state.copyWith(neural: on));
+
+  Future<void> setNeuralVoice(String voice) =>
+      _apply(state.copyWith(neuralVoice: voice));
+
   Future<void> _apply(VoiceSettings next) async {
     state = next;
     final prefs = ref.read(sharedPreferencesProvider);
@@ -45,6 +56,8 @@ class VoiceSettingsController extends Notifier<VoiceSettings> {
         await prefs.setString(_locale, next.voiceLocale ?? '');
       }
       await prefs.setDouble(_speed, next.speed);
+      await prefs.setBool(_neural, next.neural);
+      await prefs.setString(_neuralVoice, next.neuralVoice);
     }
     await ref.read(speechProvider).configure(next);
   }

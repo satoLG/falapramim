@@ -167,4 +167,64 @@ void main() {
     expect(recorded.played, ['a1']);
     expect(tts.spoken, ['Tchau']);
   });
+
+  test('ordem da fala: gravada, neural, aparelho', () async {
+    final tts = FakeTts();
+    final recorded = FakeRecorded();
+    final speech = SpeechService(tts, recorded: recorded);
+    final key = neuralKey('pt-BR-FranciscaNeural', 'Pão');
+
+    await speech.sayCard(
+      BoardCard(
+        id: 'a',
+        boardId: 'b',
+        label: 'Pão',
+        audioId: 'gravada',
+        ttsAudioId: 'neural',
+        ttsKey: key,
+      ),
+    );
+    await speech.sayCard(
+      BoardCard(
+        id: 'b',
+        boardId: 'b',
+        label: 'Pão',
+        ttsAudioId: 'neural',
+        ttsKey: key,
+      ),
+    );
+    // Texto mudou depois de gerar: a fala neural ficou velha.
+    await speech.sayCard(
+      BoardCard(
+        id: 'c',
+        boardId: 'b',
+        label: 'Pizza',
+        ttsAudioId: 'neural',
+        ttsKey: key,
+      ),
+    );
+
+    expect(recorded.played, ['gravada', 'neural']);
+    expect(tts.spoken, ['Pizza']);
+  });
+
+  test('voz neural desligada usa a voz do aparelho', () async {
+    final tts = FakeTts();
+    final recorded = FakeRecorded();
+    final speech = SpeechService(tts, recorded: recorded);
+    await speech.configure(const VoiceSettings(neural: false));
+
+    await speech.sayCard(
+      BoardCard(
+        id: 'b',
+        boardId: 'b',
+        label: 'Pão',
+        ttsAudioId: 'neural',
+        ttsKey: neuralKey('pt-BR-FranciscaNeural', 'Pão'),
+      ),
+    );
+
+    expect(recorded.played, isEmpty);
+    expect(tts.spoken, ['Pão']);
+  });
 }
