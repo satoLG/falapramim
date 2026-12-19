@@ -44,7 +44,9 @@ final class SupabaseAuthRepository implements AuthRepository {
     if (kIsWeb) {
       await _client.auth.signInWithOAuth(
         OAuthProvider.google,
-        redirectTo: Uri.base.origin,
+        // Volta para a pasta do app (ex.: GitHub Pages em /falapramim/),
+        // sem rota nem query.
+        redirectTo: Uri.base.resolve('.').toString(),
       );
       return;
     }
