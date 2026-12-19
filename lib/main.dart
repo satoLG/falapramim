@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +10,7 @@ import 'app.dart';
 import 'core/app_services.dart';
 import 'core/providers.dart';
 import 'core/theme/theme_mode.dart';
+import 'features/speech/voice_settings_controller.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -19,6 +22,11 @@ Future<void> main() async {
 
   final services = await AppServices.init();
   final preferences = await SharedPreferences.getInstance();
+  // Voz salva neste aparelho (ou a melhor em pt-BR); sem esperar a lista
+  // de vozes para não atrasar a abertura.
+  unawaited(
+    services.speech.configure(VoiceSettingsController.load(preferences)),
+  );
 
   runApp(
     ProviderScope(

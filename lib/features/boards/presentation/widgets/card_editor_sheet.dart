@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/providers.dart';
 import '../../../../core/ui/app_icon.dart';
+import '../../../audio/card_audio_recorder.dart';
 import '../../domain/board.dart';
 import '../../domain/board_card.dart';
 import 'board_card_tile.dart';
@@ -31,7 +33,9 @@ Future<void> showCardEditor(
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    builder: (_) => CardEditorSheet(boardId: boardId, card: card),
+    builder: (_) => SingleChildScrollView(
+      child: CardEditorSheet(boardId: boardId, card: card),
+    ),
   );
 }
 
@@ -54,13 +58,89 @@ class _CardEditorSheetState extends ConsumerState<CardEditorSheet> {
   String _newImageType = 'image/jpeg';
   bool _saving = false;
 
+  // Gravação de voz própria do card.
+  CardAudioRecorder? _recorder;
+  Timer? _ticker;
+  bool _recording = false;
+  bool _stopping = false;
+  Duration _elapsed = Duration.zero;
+  Uint8List? _newAudio;
+  String _newAudioType = 'audio/mp4';
+  bool _removeAudio = false;
+  String? _micError;
+
+  bool get _hasSavedAudio =>
+      widget.card?.audioId != null && !_removeAudio && _newAudio == null;
+  bool get _hasAudio => _newAudio != null || _hasSavedAudio;
+
   bool get _isNew => widget.card == null;
 
   @override
   void dispose() {
+    _ticker?.cancel();
+    final recorder = _recorder;
+    if (recorder != null) {
+      if (_recording) unawaited(recorder.cancel());
+      unawaited(recorder.dispose());
+    }
     _label.dispose();
     _speech.dispose();
     super.dispose();
+  }
+
+  Future<void> _startRecording() async {
+    final recorder = _recorder ??= CardAudioRecorder();
+    setState(() => _micError = null);
+    final bool started;
+    try {
+      started = await recorder.start();
+    } catch (_) {
+      if (mounted) setState(() => _micError = 'Não deu para gravar aqui.');
+      return;
+    }
+    if (!mounted) return;
+    if (!started) {
+      setState(() => _micError = 'Sem acesso ao microfone.');
+      return;
+    }
+    setState(() {
+      _recording = true;
+      _elapsed = Duration.zero;
+    });
+    _ticker = Timer.periodic(const Duration(milliseconds: 100), (_) {
+      if (!mounted) return;
+      setState(() => _elapsed += const Duration(milliseconds: 100));
+      if (_elapsed >= CardAudioRecorder.maxDuration) _stopRecording();
+    });
+  }
+
+  Future<void> _stopRecording() async {
+    if (_stopping || !_recording) return;
+    _stopping = true;
+    _ticker?.cancel();
+    final clip = await _recorder?.stop();
+    _stopping = false;
+    if (!mounted) return;
+    setState(() {
+      _recording = false;
+      if (clip != null) {
+        _newAudio = clip.bytes;
+        _newAudioType = clip.mimeType;
+        _removeAudio = false;
+      }
+    });
+  }
+
+  void _deleteAudio() => setState(() {
+    _newAudio = null;
+    _removeAudio = true;
+  });
+
+  Future<void> _playAudio() {
+    final speech = ref.read(speechProvider);
+    final fresh = _newAudio;
+    if (fresh != null) return speech.playBytes(fresh);
+    return speech.playSaved(widget.card!.audioId!, fallback: _label.text);
   }
 
   Future<void> _pickImage() async {
@@ -79,12 +159,14 @@ class _CardEditorSheetState extends ConsumerState<CardEditorSheet> {
   }
 
   Future<void> _preview() {
+    if (_hasAudio) return _playAudio();
     final text = _speech.text.trim().isEmpty ? _label.text : _speech.text;
     return ref.read(speechProvider).say(text);
   }
 
   Future<void> _save() async {
     if (_label.text.trim().isEmpty) return;
+    if (_recording) await _stopRecording();
     setState(() => _saving = true);
     final repo = ref.read(boardsRepositoryProvider);
     final cardId = _isNew
@@ -108,6 +190,12 @@ class _CardEditorSheetState extends ConsumerState<CardEditorSheet> {
     final image = _newImage;
     if (image != null) {
       await repo.setCardImage(cardId, image, mediaType: _newImageType);
+    }
+    final audio = _newAudio;
+    if (audio != null) {
+      await repo.setCardAudio(cardId, audio, mediaType: _newAudioType);
+    } else if (_removeAudio && widget.card?.audioId != null) {
+      await repo.clearCardAudio(cardId);
     }
     if (mounted) Navigator.of(context).pop();
   }
@@ -181,6 +269,17 @@ class _CardEditorSheetState extends ConsumerState<CardEditorSheet> {
                 : 'A imagem aparece inteira, com sobra nas bordas.',
             style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 13),
           ),
+          const SizedBox(height: 12),
+          _AudioRow(
+            recording: _recording,
+            elapsed: _elapsed,
+            hasAudio: _hasAudio,
+            error: _micError,
+            onRecord: _startRecording,
+            onStop: _stopRecording,
+            onPlay: _playAudio,
+            onDelete: _deleteAudio,
+          ),
           const SizedBox(height: 16),
           Wrap(
             spacing: 10,
@@ -244,6 +343,115 @@ String _sizeHint(BuildContext context, Board? board) {
       : (even(1024 * ratio), 1024);
   return 'Foto ideal nesta prancha: $w x $h px. '
       'Fora dessa proporção, as bordas são cortadas.';
+}
+
+/// Voz própria do card: gravar (até 10 s), ouvir, regravar ou apagar.
+/// Com gravação, o card toca ela no lugar da voz automática.
+class _AudioRow extends StatelessWidget {
+  const _AudioRow({
+    required this.recording,
+    required this.elapsed,
+    required this.hasAudio,
+    required this.error,
+    required this.onRecord,
+    required this.onStop,
+    required this.onPlay,
+    required this.onDelete,
+  });
+
+  final bool recording;
+  final Duration elapsed;
+  final bool hasAudio;
+  final String? error;
+  final VoidCallback onRecord;
+  final VoidCallback onStop;
+  final VoidCallback onPlay;
+  final VoidCallback onDelete;
+
+  static String _clock(Duration d) =>
+      '0:${d.inSeconds.clamp(0, 59).toString().padLeft(2, '0')}';
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final muted = TextStyle(color: scheme.onSurfaceVariant, fontSize: 13);
+    final Widget body;
+    if (recording) {
+      body = Row(
+        children: [
+          Container(
+            width: 12,
+            height: 12,
+            decoration: BoxDecoration(
+              color: scheme.error,
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Text(
+            'Gravando ${_clock(elapsed)} / '
+            '${_clock(CardAudioRecorder.maxDuration)}',
+            style: const TextStyle(fontSize: 16),
+          ),
+          const Spacer(),
+          FilledIconAction(
+            icon: AppIcons.square,
+            tooltip: 'Parar',
+            onPressed: onStop,
+          ),
+        ],
+      );
+    } else if (hasAudio) {
+      body = Row(
+        children: [
+          const AppIcon(AppIcons.mic),
+          const SizedBox(width: 10),
+          const Expanded(child: Text('Voz gravada')),
+          IconButton(
+            tooltip: 'Ouvir gravação',
+            onPressed: onPlay,
+            icon: const AppIcon(AppIcons.play),
+          ),
+          IconButton(
+            tooltip: 'Gravar de novo',
+            onPressed: onRecord,
+            icon: const AppIcon(AppIcons.mic),
+          ),
+          IconButton(
+            tooltip: 'Apagar gravação',
+            onPressed: onDelete,
+            icon: AppIcon(AppIcons.trash, color: scheme.error),
+          ),
+        ],
+      );
+    } else {
+      body = Row(
+        children: [
+          OutlinedButton.icon(
+            onPressed: onRecord,
+            icon: const AppIcon(AppIcons.mic, size: 20),
+            label: const Text('Gravar voz'),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text('Até 10 s. Toca no lugar da voz automática.',
+                style: muted),
+          ),
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        body,
+        if (error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(error!, style: muted.copyWith(color: scheme.error)),
+          ),
+      ],
+    );
+  }
 }
 
 class _ImageSlot extends ConsumerWidget {

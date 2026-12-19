@@ -7,6 +7,7 @@ import '../../../core/providers.dart';
 import '../../../core/theme/theme_mode.dart';
 import '../../../core/ui/app_icon.dart';
 import '../../../core/ui/board_symbol.dart';
+import '../../speech/voice_sheet.dart';
 import '../domain/board.dart';
 import 'widgets/board_dialog.dart';
 import 'widgets/sync_indicator.dart';
@@ -39,6 +40,11 @@ class BoardsPage extends ConsumerWidget {
         title: const Text('Minhas pranchas'),
         actions: [
           if (Env.hasBackend) const SyncIndicator(),
+          IconButton(
+            tooltip: 'Voz',
+            onPressed: () => showVoiceSheet(context),
+            icon: const AppIcon(AppIcons.voice),
+          ),
           const ThemeModeButton(),
           if (auth.canSignOut)
             IconButton(

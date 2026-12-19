@@ -30,7 +30,11 @@ enum AppIcons {
   alignXEnd,
   alignYStart,
   alignYCenter,
-  alignYEnd;
+  alignYEnd,
+  mic,
+  square,
+  play,
+  voice;
 
   String get asset => 'assets/icons/$name.svg';
 }

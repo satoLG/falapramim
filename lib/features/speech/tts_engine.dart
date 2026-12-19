@@ -1,9 +1,101 @@
+/// Uma voz oferecida pelo aparelho (ou pelo navegador, no web).
+final class TtsVoice {
+  const TtsVoice({required this.name, required this.locale});
+
+  final String name;
+
+  /// Idioma e região, como o aparelho informa (`pt-BR`, `pt_BR`...).
+  final String locale;
+
+  /// Idioma normalizado com hífen: `pt-BR`.
+  String get tag => locale.replaceAll('_', '-');
+
+  bool get isPortuguese => tag.toLowerCase().startsWith('pt');
+  bool get isBrazilian => tag.toLowerCase() == 'pt-br';
+
+  @override
+  bool operator ==(Object other) =>
+      other is TtsVoice && other.name == name && other.locale == locale;
+
+  @override
+  int get hashCode => Object.hash(name, locale);
+}
+
+/// Voz e velocidade escolhidas neste aparelho.
+final class VoiceSettings {
+  const VoiceSettings({this.voiceName, this.voiceLocale, this.speed = 0.9});
+
+  /// Voz escolhida pela pessoa; nula = o app escolhe a melhor em pt-BR.
+  final String? voiceName;
+  final String? voiceLocale;
+
+  /// Multiplicador da velocidade normal do aparelho (0,5 a 1,5).
+  final double speed;
+
+  static const minSpeed = 0.5;
+  static const maxSpeed = 1.5;
+
+  VoiceSettings copyWith({double? speed}) => VoiceSettings(
+    voiceName: voiceName,
+    voiceLocale: voiceLocale,
+    speed: speed ?? this.speed,
+  );
+
+  VoiceSettings withVoice(TtsVoice? voice) => VoiceSettings(
+    voiceName: voice?.name,
+    voiceLocale: voice?.locale,
+    speed: speed,
+  );
+}
+
+/// A melhor voz em português do Brasil entre as do aparelho: vozes
+/// aprimoradas primeiro, depois as conhecidas por soarem bem. Sem pt-BR,
+/// qualquer português; sem português, nenhuma.
+TtsVoice? pickBestVoice(List<TtsVoice> voices) {
+  int score(TtsVoice v) {
+    final name = v.name.toLowerCase();
+    var s = 0;
+    if (v.isBrazilian) s += 100;
+    if (!v.isPortuguese) s -= 1000;
+    if (name.contains('aprimorad') ||
+        name.contains('enhanced') ||
+        name.contains('premium') ||
+        name.contains('natural') ||
+        name.contains('neural')) {
+      s += 30;
+    }
+    if (name.contains('luciana') ||
+        name.contains('francisca') ||
+        name.contains('google')) {
+      s += 10;
+    }
+    // Vozes de efeito do iOS (Rocko, Grandma...) soam mal para fala comum.
+    for (final odd in ['rocko', 'grandma', 'grandpa', 'eddy', 'flo', 'reed',
+        'sandy', 'shelley']) {
+      if (name.contains(odd)) s -= 20;
+    }
+    return s;
+  }
+
+  final portuguese = voices.where((v) => v.isPortuguese).toList();
+  if (portuguese.isEmpty) return null;
+  portuguese.sort((a, b) => score(b).compareTo(score(a)));
+  return portuguese.first;
+}
+
 /// Um jeito de transformar texto em fala.
 ///
-/// Hoje só existe [SystemTtsEngine] (voz do sistema, funciona offline).
+/// Hoje só existe a voz do sistema (`SystemTtsEngine`, funciona offline).
 /// Uma voz Piper no aparelho (sherpa_onnx) ou áudio gerado no servidor
 /// entram como novas implementações desta interface.
 abstract interface class TtsEngine {
   Future<void> speak(String text);
   Future<void> stop();
+
+  /// Vozes disponíveis no aparelho.
+  Future<List<TtsVoice>> voices();
+
+  /// Aplica voz e velocidade. Sem voz escolhida, usa [pickBestVoice].
+  /// Devolve a voz que ficou em uso (ou nula, se o aparelho não informou).
+  Future<TtsVoice?> configure(VoiceSettings settings);
 }

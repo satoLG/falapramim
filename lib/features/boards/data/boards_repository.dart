@@ -184,6 +184,27 @@ final class BoardsRepository {
     ),
   );
 
+  /// Salva a gravação de voz do card; ela passa a tocar no lugar da voz
+  /// automática e sobe para os outros aparelhos como as imagens.
+  Future<void> setCardAudio(
+    String cardId,
+    Uint8List bytes, {
+    required String mediaType,
+  }) => _media.save(
+    bytes,
+    mediaType: mediaType,
+    link: (tx, mediaId) => tx.execute(
+      'UPDATE cards SET audio_id = ?, updated_at = ? WHERE id = ?',
+      [mediaId, nowUtc(), cardId],
+    ),
+  );
+
+  /// Tira a gravação do card; ele volta a falar com a voz automática.
+  Future<void> clearCardAudio(String cardId) => _db.execute(
+    'UPDATE cards SET audio_id = NULL, updated_at = ? WHERE id = ?',
+    [nowUtc(), cardId],
+  );
+
   Future<void> deleteCard(String id) {
     final now = nowUtc();
     return _db.execute(

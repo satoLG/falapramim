@@ -42,6 +42,17 @@ falhar, conserte o código, não o teste.
   grande para o primeiro card.
 - Textos da interface em português, curtos e diretos.
 
+## Voz e áudio
+
+- A voz automática nunca usa só o idioma: escolhe uma voz pt-BR de verdade
+  (`pickBestVoice`), porque o Safari do iPhone com só `pt-BR` pronuncia
+  errado. A pessoa pode trocar a voz e a velocidade em "Voz"; fica salvo
+  por aparelho.
+- Card pode ter voz gravada (até 10 s). Ela toca no lugar da voz automática
+  e sincroniza entre aparelhos pela mesma fila das imagens. Grava em AAC;
+  navegador que não grava AAC grava WAV. Nada de Opus/WebM, que não toca
+  em todo iPhone.
+
 ## Web
 
 Em HTML, CSS ou JS de navegador (pasta `web/`), seguir a skill

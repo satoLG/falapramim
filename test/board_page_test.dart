@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -17,13 +19,32 @@ final class FakeTts implements TtsEngine {
 
   @override
   Future<void> stop() async {}
+
+  @override
+  Future<List<TtsVoice>> voices() async => const [];
+
+  @override
+  Future<TtsVoice?> configure(VoiceSettings settings) async => null;
 }
 
 final class FakeRecorded implements RecordedAudioPlayer {
+  FakeRecorded({this.available = true});
+
+  final bool available;
   final played = <String>[];
 
   @override
-  Future<void> play(String mediaId) async => played.add(mediaId);
+  Future<bool> play(String mediaId) async {
+    if (!available) return false;
+    played.add(mediaId);
+    return true;
+  }
+
+  @override
+  Future<void> playBytes(Uint8List bytes) async {}
+
+  @override
+  Future<void> stop() async {}
 }
 
 void main() {
@@ -117,6 +138,18 @@ void main() {
       ),
     );
     expect(icon.color, scheme.onPrimary);
+  });
+
+  test('sem o áudio no aparelho, o card fala com a voz', () async {
+    final tts = FakeTts();
+    final speech = SpeechService(
+      tts,
+      recorded: FakeRecorded(available: false),
+    );
+    await speech.sayCard(
+      const BoardCard(id: 'c', boardId: 'b', label: 'Oi', audioId: 'a1'),
+    );
+    expect(tts.spoken, ['Oi']);
   });
 
   test('áudio gravado tem preferência sobre a voz', () async {

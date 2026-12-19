@@ -1,6 +1,7 @@
 import 'package:powersync/powersync.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../features/audio/media_audio_player.dart';
 import '../features/auth/data/auth_repository.dart';
 import '../features/boards/data/boards_repository.dart';
 import '../features/media/local_storage.dart';
@@ -71,7 +72,10 @@ final class AppServices {
       auth: auth,
       boards: BoardsRepository(db, media, () => auth.userId),
       media: media,
-      speech: SpeechService(SystemTtsEngine()),
+      speech: SpeechService(
+        SystemTtsEngine(),
+        recorded: MediaAudioPlayer(media),
+      ),
       sync: sync,
     );
   }
