@@ -26,7 +26,7 @@ class _PranchasAppState extends ConsumerState<PranchasApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp.router(
-      title: 'Pranchas',
+      title: 'Fala pra mim',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),

@@ -28,7 +28,7 @@ class BoardsPage extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Pranchas'),
+        title: const Text('Minhas pranchas'),
         actions: [
           if (Env.hasBackend) const SyncIndicator(),
           const ThemeModeButton(),

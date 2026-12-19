@@ -49,7 +49,7 @@ class _SignInPageState extends ConsumerState<SignInPage> {
               ),
               const SizedBox(height: 20),
               Text(
-                'Pranchas',
+                'Fala pra mim',
                 style: theme.textTheme.headlineMedium?.copyWith(
                   fontWeight: FontWeight.w600,
                 ),

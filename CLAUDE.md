@@ -1,5 +1,11 @@
 # Regras do projeto
 
+## Nome
+
+O app se chama **Fala pra mim**. "Pranchas" é só o nome do conteúdo (as
+pranchas de comunicação) e o identificador técnico antigo do pacote
+(`pranchas`, `com.satolg.pranchas`); nunca o nome mostrado ao usuário.
+
 ## Card da prancha: critérios fixos
 
 O card é o centro do app. Estas regras não mudam sem decisão explícita do
