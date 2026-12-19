@@ -50,6 +50,7 @@ final class NeuralVoiceSync {
   final NeuralSynth _synth;
   final SpeechService _speech;
   bool _running = false;
+  final _samples = <String, Future<Uint8List?>>{};
 
   String get _voice => _speech.settings.neuralVoice;
 
@@ -67,6 +68,25 @@ final class NeuralVoiceSync {
       bytes,
       key: neuralKey(voice, card.spokenText),
     );
+    return true;
+  }
+
+  /// Amostra de [text] na voz [voice], guardada em memória. Falha não fica
+  /// guardada, para tentar de novo no próximo toque.
+  Future<Uint8List?> sample(String voice, String text) {
+    final key = neuralKey(voice, text);
+    return _samples.putIfAbsent(key, () async {
+      final bytes = await _synth.synthesize(text, voice);
+      if (bytes == null) unawaited(Future(() => _samples.remove(key)));
+      return bytes;
+    });
+  }
+
+  /// Toca a amostra de uma voz neural. `false` se não deu para gerar.
+  Future<bool> preview(String voice, String text) async {
+    final bytes = await sample(voice, text);
+    if (bytes == null) return false;
+    await _speech.playBytes(bytes);
     return true;
   }
 

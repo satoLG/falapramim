@@ -30,6 +30,30 @@ class _VoiceSheet extends ConsumerStatefulWidget {
 class _VoiceSheetState extends ConsumerState<_VoiceSheet> {
   late final Future<List<TtsVoice>> _voices = ref.read(speechProvider).voices();
   bool _showAll = false;
+  bool _sampleFailed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Busca as amostras já, para tocarem logo no toque (o iPhone só deixa
+    // tocar som pouco depois do toque).
+    final neural = ref.read(neuralVoiceProvider);
+    if (neural != null && ref.read(voiceSettingsProvider).neural) {
+      for (final voice in neuralVoices.keys) {
+        unawaited(neural.sample(voice, _sample));
+      }
+    }
+  }
+
+  Future<void> _chooseNeural(String voice) async {
+    final neural = ref.read(neuralVoiceProvider);
+    if (neural == null) return;
+    final changed = ref.read(voiceSettingsProvider).neuralVoice != voice;
+    await ref.read(voiceSettingsProvider.notifier).setNeuralVoice(voice);
+    final ok = await neural.preview(voice, _sample);
+    if (mounted) setState(() => _sampleFailed = !ok);
+    if (changed) unawaited(neural.backfill(allVoices: true));
+  }
 
   Future<void> _choose(TtsVoice? voice) async {
     await ref.read(voiceSettingsProvider.notifier).setVoice(voice);
@@ -90,7 +114,7 @@ class _VoiceSheetState extends ConsumerState<_VoiceSheet> {
                   if (on) unawaited(ref.read(neuralVoiceProvider)?.backfill());
                 },
               ),
-              if (settings.neural)
+              if (settings.neural) ...[
                 Wrap(
                   spacing: 8,
                   children: [
@@ -98,19 +122,24 @@ class _VoiceSheetState extends ConsumerState<_VoiceSheet> {
                       ChoiceChip(
                         label: Text(entry.value),
                         selected: settings.neuralVoice == entry.key,
-                        onSelected: (_) async {
-                          await ref
-                              .read(voiceSettingsProvider.notifier)
-                              .setNeuralVoice(entry.key);
-                          unawaited(
-                            ref
-                                .read(neuralVoiceProvider)
-                                ?.backfill(allVoices: true),
-                          );
-                        },
+                        onSelected: (_) => _chooseNeural(entry.key),
                       ),
                   ],
                 ),
+                Padding(
+                  padding: const EdgeInsets.only(top: 4, bottom: 8),
+                  child: Text(
+                    _sampleFailed
+                        ? 'Não deu para tocar a amostra. Confira a internet.'
+                        : 'Toque numa voz para ouvir. Os cards com voz '
+                              'gravada continuam com a gravação.',
+                    style: TextStyle(
+                      color: scheme.onSurfaceVariant,
+                      fontSize: 13,
+                    ),
+                  ),
+                ),
+              ],
             ],
             const Divider(),
             Flexible(
