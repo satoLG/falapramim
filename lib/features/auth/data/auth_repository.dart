@@ -31,10 +31,21 @@ final class SupabaseAuthRepository implements AuthRepository {
   @override
   String? get userId => _client.auth.currentUser?.id;
 
+  /// Começa pelo usuário atual e segue as mudanças de sessão.
+  ///
+  /// O fluxo do Supabase repete o último evento para quem chega; se esse
+  /// evento foi um erro (ex.: código de login vencido ao reabrir a aba),
+  /// quem escuta nunca receberia o usuário logado. Por isso o usuário atual
+  /// vem primeiro e erros de login são ignorados aqui.
   @override
-  Stream<String?> get userChanges => _client.auth.onAuthStateChange
-      .map((state) => state.session?.user.id)
-      .distinct();
+  Stream<String?> get userChanges => _userChanges().distinct();
+
+  Stream<String?> _userChanges() async* {
+    yield userId;
+    yield* _client.auth.onAuthStateChange
+        .map((state) => state.session?.user.id)
+        .handleError((Object _) {});
+  }
 
   @override
   bool get canSignOut => true;

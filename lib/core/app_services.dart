@@ -11,6 +11,7 @@ import '../features/speech/system_tts_engine.dart';
 import '../features/sync/sync_controller.dart';
 import 'config/env.dart';
 import 'db/database.dart';
+import 'web/auth_url.dart';
 
 /// Tudo o que o app precisa, montado uma vez na inicialização.
 final class AppServices {
@@ -40,6 +41,9 @@ final class AppServices {
         publishableKey: Env.supabasePublishableKey,
       );
       supabase = Supabase.instance.client;
+      // O Supabase já trocou o código do login (se havia) pela sessão; o
+      // código no endereço agora só atrapalha ao reabrir a aba.
+      clearAuthParamsFromUrl();
     }
 
     final db = await openDatabase(withBackend: withBackend);
