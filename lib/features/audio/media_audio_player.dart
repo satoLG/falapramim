@@ -24,7 +24,9 @@ final class MediaAudioPlayer implements RecordedAudioPlayer {
   @override
   Future<void> playBytes(Uint8List bytes) async {
     await _player.stop();
-    await _player.play(BytesSource(bytes, mimeType: sniffAudioMime(bytes)));
+    final mime = sniffAudioMime(bytes);
+    final source = mime == 'audio/mpeg' ? withLeadingSilence(bytes) : bytes;
+    await _player.play(BytesSource(source, mimeType: mime));
   }
 
   @override

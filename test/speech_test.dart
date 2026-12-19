@@ -69,4 +69,20 @@ void main() {
       expect(sniffAudioMime(b([0xFF, 0xF1, 0x50])), 'audio/aac');
     });
   });
+
+  test('MP3 ganha silêncio no começo; outros formatos não mudam', () {
+    // Primeiro quadro como o do Google: MPEG2 Layer III, 32 kb/s, 24 kHz,
+    // quadros de 96 bytes e 24 ms.
+    final mp3 = Uint8List.fromList([0xFF, 0xF3, 0x44, 0xC4, 1, 2, 3]);
+    final out = withLeadingSilence(mp3);
+    const frames = 13; // 300 ms / 24 ms, arredondado para cima
+    expect(out.length, frames * 96 + mp3.length);
+    expect(out.sublist(0, 4), [0xFF, 0xF3, 0x44, 0xC4]);
+    expect(out.sublist(4, 96).every((b) => b == 0), isTrue);
+    expect(out.sublist(96, 100), [0xFF, 0xF3, 0x44, 0xC4]);
+    expect(out.sublist(frames * 96), mp3);
+
+    final wav = Uint8List.fromList('RIFF0000WAVE'.codeUnits);
+    expect(withLeadingSilence(wav), same(wav));
+  });
 }
