@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/ui/app_icon.dart';
+
 /// Pede um nome curto. Devolve `null` se a pessoa fechar sem salvar.
 Future<String?> showNameDialog(BuildContext context, {String initial = ''}) {
   final controller = TextEditingController(text: initial);
@@ -22,12 +24,12 @@ Future<String?> showNameDialog(BuildContext context, {String initial = ''}) {
         IconButton(
           tooltip: 'Cancelar',
           onPressed: () => Navigator.of(ctx).pop(),
-          icon: const Icon(Icons.close_rounded),
+          icon: const AppIcon(AppIcons.close),
         ),
         IconButton.filled(
           tooltip: 'Salvar',
           onPressed: () => submit(ctx),
-          icon: const Icon(Icons.check_rounded),
+          icon: const AppIcon(AppIcons.check),
         ),
       ],
     ),

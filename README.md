@@ -31,6 +31,19 @@ powersync/sync-config.yaml   Sync Streams
 web/sw.js              cache offline do PWA
 ```
 
+## Card da prancha
+
+Cada prancha tem uma grade de colunas x linhas (1 a 6 cada; prancha nova
+abre com 2 x 2). A grade define o tamanho dos cards: a tela é dividida em
+células e cada card ocupa uma. Com menos cards do que células, o
+alinhamento horizontal e vertical da prancha diz onde eles ficam; com mais,
+a prancha rola. Tudo isso fica no botão de grade, no modo de edição.
+
+O card tem regras que não mudam: imagem grande em cima, palavra embaixo em
+fonte grande e numa linha só (a fonte encolhe, a palavra não quebra).
+Os critérios completos estão em [CLAUDE.md](CLAUDE.md) e
+`test/card_criteria_test.dart` cobre cada um.
+
 ## Rodar sem backend
 
 ```bash

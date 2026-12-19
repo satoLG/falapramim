@@ -43,16 +43,19 @@ void main() {
     });
   });
 
-  test('Board alterna colunas entre o mínimo e o máximo', () {
-    expect(const Board(id: 'b', name: 'x', gridColumns: 3).nextGridColumns, 4);
-    expect(
-      const Board(
-        id: 'b',
-        name: 'x',
-        gridColumns: Board.maxColumns,
-      ).nextGridColumns,
-      Board.minColumns,
-    );
+  test('Board lê grade e alinhamento, com limites', () {
+    final board = Board.fromRow({
+      'id': 'b',
+      'name': 'Comida',
+      'grid_columns': 9,
+      'grid_rows': 0,
+      'align_x': 'start',
+      'align_y': 'qualquer',
+    });
+    expect(board.gridColumns, Board.maxCells);
+    expect(board.gridRows, Board.minCells);
+    expect(board.alignX, GridAlign.start);
+    expect(board.alignY, GridAlign.center);
   });
 
   test('erros de dados e de RLS não travam a fila de envio', () {

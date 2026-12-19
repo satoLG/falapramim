@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/providers.dart';
+import '../../../../core/ui/app_icon.dart';
 import '../../domain/board_card.dart';
 
 /// Cores de fundo inspiradas na chave de Fitzgerald, comum em pranchas:
@@ -27,7 +28,6 @@ Future<void> showCardEditor(
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    showDragHandle: true,
     builder: (_) => CardEditorSheet(boardId: boardId, card: card),
   );
 }
@@ -174,19 +174,19 @@ class _CardEditorSheetState extends ConsumerState<CardEditorSheet> {
               IconButton(
                 tooltip: 'Ouvir',
                 onPressed: _preview,
-                icon: const Icon(Icons.volume_up_rounded),
+                icon: const AppIcon(AppIcons.volume),
               ),
               if (!_isNew)
                 IconButton(
                   tooltip: 'Apagar',
                   onPressed: _saving ? null : _delete,
-                  icon: Icon(Icons.delete_outline_rounded, color: scheme.error),
+                  icon: AppIcon(AppIcons.trash, color: scheme.error),
                 ),
               const Spacer(),
               IconButton.filled(
                 tooltip: 'Salvar',
                 onPressed: _saving ? null : _save,
-                icon: const Icon(Icons.check_rounded),
+                icon: const AppIcon(AppIcons.check),
               ),
             ],
           ),
@@ -229,7 +229,9 @@ class _ImageSlot extends ConsumerWidget {
             borderRadius: BorderRadius.circular(16),
           ),
           child: shown == null
-              ? Icon(Icons.add_photo_alternate_outlined, color: scheme.outline)
+              ? Center(
+                  child: AppIcon(AppIcons.imagePlus, color: scheme.outline),
+                )
               : ClipRRect(
                   borderRadius: BorderRadius.circular(16),
                   child: Image.memory(shown, fit: BoxFit.cover),

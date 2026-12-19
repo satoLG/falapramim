@@ -71,7 +71,8 @@ void main() {
     await tester.tap(find.byTooltip('Editar'));
     await tester.pump();
     expect(find.byTooltip('Novo card'), findsOneWidget);
-    expect(find.byTooltip('Colunas'), findsOneWidget);
+    expect(find.byTooltip('Grade'), findsOneWidget);
+    expect(find.byTooltip('Concluir'), findsOneWidget);
 
     await tester.tap(find.text('Pão'));
     await tester.pumpAndSettle();

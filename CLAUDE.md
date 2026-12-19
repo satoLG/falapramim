@@ -1,0 +1,32 @@
+# Regras do projeto
+
+## Card da prancha: critérios fixos
+
+O card é o centro do app. Estas regras não mudam sem decisão explícita do
+dono do projeto, mesmo num redesenho:
+
+1. **A imagem é o maior elemento do card e fica em cima.** Aparece inteira,
+   sem corte (`BoxFit.contain`).
+2. **A palavra fica embaixo da imagem, em fonte grande**, proporcional à
+   altura do card (hoje 22% da altura reservada para ela).
+3. **A palavra nunca quebra linha.** Uma linha só (`maxLines: 1`,
+   `softWrap: false`); se não couber na largura, a fonte diminui
+   (`FittedBox` com `scaleDown`). Nada de reticências.
+4. **Por padrão os cards são grandes:** prancha nova abre com grade de
+   2 colunas x 2 linhas.
+
+O teste `test/card_criteria_test.dart` verifica os itens 1 a 3. Se ele
+falhar, conserte o código, não o teste.
+
+## Interface
+
+- Visual neutro e minimalista: tons de cinza, tema claro, escuro e
+  automático. A cor fica com o conteúdo (imagens e cores dos cards).
+- Ícones de ação são SVG, via `AppIcon` (`lib/core/ui/app_icon.dart`,
+  arquivos em `assets/icons`). Não usar `Icons.*` nem emoji.
+- Textos da interface em português, curtos e diretos.
+
+## Web
+
+Em HTML, CSS ou JS de navegador (pasta `web/`), seguir a skill
+`modern-web-guidance` antes de escrever código.

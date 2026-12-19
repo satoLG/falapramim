@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/config/env.dart';
 import '../../../core/providers.dart';
+import '../../../core/theme/theme_mode.dart';
+import '../../../core/ui/app_icon.dart';
 import '../domain/board.dart';
 import 'widgets/name_dialog.dart';
 import 'widgets/sync_indicator.dart';
@@ -22,39 +24,49 @@ class BoardsPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final auth = ref.watch(authProvider);
     final boards = ref.watch(boardsProvider);
+    final scheme = Theme.of(context).colorScheme;
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Pranchas'),
         actions: [
           if (Env.hasBackend) const SyncIndicator(),
+          const ThemeModeButton(),
           if (auth.canSignOut)
             IconButton(
               tooltip: 'Sair',
               onPressed: auth.signOut,
-              icon: const Icon(Icons.logout_rounded),
+              icon: const AppIcon(AppIcons.logOut),
             ),
+          const SizedBox(width: 8),
         ],
       ),
       floatingActionButton: FloatingActionButton(
         tooltip: 'Nova prancha',
         onPressed: () => _create(context, ref),
-        child: const Icon(Icons.add_rounded),
+        child: const AppIcon(AppIcons.plus),
       ),
       body: boards.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('$e')),
-        data: (list) => GridView.builder(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-          gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-            maxCrossAxisExtent: 220,
-            mainAxisSpacing: 12,
-            crossAxisSpacing: 12,
-            childAspectRatio: 1.2,
-          ),
-          itemCount: list.length,
-          itemBuilder: (context, i) => _BoardTile(board: list[i]),
-        ),
+        data: (list) => list.isEmpty
+            ? Center(
+                child: Text(
+                  'Toque em + para criar a primeira prancha',
+                  style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 18),
+                ),
+              )
+            : GridView.builder(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                  maxCrossAxisExtent: 260,
+                  mainAxisSpacing: 12,
+                  crossAxisSpacing: 12,
+                  childAspectRatio: 1.4,
+                ),
+                itemCount: list.length,
+                itemBuilder: (context, i) => _BoardTile(board: list[i]),
+              ),
       ),
     );
   }
@@ -69,27 +81,29 @@ class _BoardTile extends ConsumerWidget {
     final repo = ref.read(boardsRepositoryProvider);
     final action = await showModalBottomSheet<String>(
       context: context,
-      showDragHandle: true,
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.only(bottom: 16),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: [
-              IconButton.filledTonal(
-                tooltip: 'Renomear',
-                onPressed: () => Navigator.of(ctx).pop('rename'),
-                icon: const Icon(Icons.edit_rounded),
-              ),
-              IconButton.filledTonal(
-                tooltip: 'Apagar',
-                onPressed: () => Navigator.of(ctx).pop('delete'),
-                icon: const Icon(Icons.delete_outline_rounded),
-              ),
-            ],
+      builder: (ctx) {
+        final error = Theme.of(ctx).colorScheme.error;
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ListTile(
+                  leading: const AppIcon(AppIcons.pencil),
+                  title: const Text('Renomear'),
+                  onTap: () => Navigator.of(ctx).pop('rename'),
+                ),
+                ListTile(
+                  leading: AppIcon(AppIcons.trash, color: error),
+                  title: Text('Apagar', style: TextStyle(color: error)),
+                  onTap: () => Navigator.of(ctx).pop('delete'),
+                ),
+              ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
     if (!context.mounted) return;
     switch (action) {
@@ -105,23 +119,38 @@ class _BoardTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     return Card(
-      color: theme.colorScheme.secondaryContainer,
       child: InkWell(
         onTap: () => context.go('/prancha/${board.id}'),
         onLongPress: () => _options(context, ref),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Align(
-            alignment: Alignment.bottomLeft,
-            child: Text(
-              board.name,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.titleLarge?.copyWith(
-                color: theme.colorScheme.onSecondaryContainer,
+        child: Stack(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+              child: Align(
+                alignment: Alignment.bottomLeft,
+                child: Text(
+                  board.name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
             ),
-          ),
+            Positioned(
+              top: 4,
+              right: 4,
+              child: IconButton(
+                tooltip: 'Opções',
+                onPressed: () => _options(context, ref),
+                icon: AppIcon(
+                  AppIcons.moreVertical,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

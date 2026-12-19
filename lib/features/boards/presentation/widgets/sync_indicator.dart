@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/providers.dart';
+import '../../../../core/ui/app_icon.dart';
 
 /// Ícone discreto do estado da sincronização.
 class SyncIndicator extends ConsumerWidget {
@@ -12,31 +13,31 @@ class SyncIndicator extends ConsumerWidget {
     final status = ref.watch(syncStatusProvider).value;
     final scheme = Theme.of(context).colorScheme;
 
-    final (IconData icon, Color color, String tooltip) = switch (status) {
-      null => (Icons.cloud_off_rounded, scheme.outline, 'Offline'),
+    final (AppIcons icon, Color color, String tooltip) = switch (status) {
+      null => (AppIcons.cloudOff, scheme.outline, 'Offline'),
       _ when status.anyError != null => (
-        Icons.cloud_sync_rounded,
+        AppIcons.cloudAlert,
         scheme.error,
-        'Erro de sincronização',
+        'Erro ao sincronizar',
       ),
       _ when status.uploading || status.downloading => (
-        Icons.cloud_sync_rounded,
-        scheme.primary,
+        AppIcons.refresh,
+        scheme.onSurfaceVariant,
         'Sincronizando',
       ),
       _ when status.connected => (
-        Icons.cloud_done_rounded,
-        scheme.primary,
+        AppIcons.cloud,
+        scheme.onSurfaceVariant,
         'Sincronizado',
       ),
-      _ => (Icons.cloud_off_rounded, scheme.outline, 'Offline'),
+      _ => (AppIcons.cloudOff, scheme.outline, 'Offline'),
     };
 
     return Tooltip(
       message: tooltip,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12),
-        child: Icon(icon, color: color),
+        child: AppIcon(icon, size: 22, color: color),
       ),
     );
   }

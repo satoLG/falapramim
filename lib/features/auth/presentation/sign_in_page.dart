@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/providers.dart';
+import '../../../core/theme/theme_mode.dart';
+import '../../../core/ui/app_icon.dart';
 
 class SignInPage extends ConsumerStatefulWidget {
   const SignInPage({super.key});
@@ -19,8 +21,9 @@ class _SignInPageState extends ConsumerState<SignInPage> {
       await ref.read(authProvider).signInWithGoogle();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Não deu para entrar: $e')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Não deu para entrar: $e')));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -28,20 +31,27 @@ class _SignInPageState extends ConsumerState<SignInPage> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
     return Scaffold(
+      appBar: AppBar(actions: const [ThemeModeButton(), SizedBox(width: 8)]),
       body: SafeArea(
         child: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              CircleAvatar(
-                radius: 48,
-                backgroundColor: scheme.primaryContainer,
-                child: Icon(
-                  Icons.grid_view_rounded,
-                  size: 48,
-                  color: scheme.onPrimaryContainer,
+              ClipRRect(
+                borderRadius: BorderRadius.circular(28),
+                child: Image.asset(
+                  'assets/brand/icon.png',
+                  width: 120,
+                  height: 120,
+                ),
+              ),
+              const SizedBox(height: 20),
+              Text(
+                'Pranchas',
+                style: theme.textTheme.headlineMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
                 ),
               ),
               const SizedBox(height: 48),
@@ -52,9 +62,12 @@ class _SignInPageState extends ConsumerState<SignInPage> {
                         dimension: 18,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Icon(Icons.login_rounded),
+                    : const AppIcon(AppIcons.logIn, size: 20),
                 label: const Text('Entrar com Google'),
-                style: FilledButton.styleFrom(minimumSize: const Size(240, 56)),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(260, 56),
+                  textStyle: const TextStyle(fontSize: 16),
+                ),
               ),
             ],
           ),

@@ -37,6 +37,12 @@ jobs:
 
       - run: flutter pub get
 
+      - name: Análise
+        run: flutter analyze --no-fatal-infos
+
+      - name: Testes
+        run: flutter test
+
       - name: Build
         run: >
           flutter build web --release

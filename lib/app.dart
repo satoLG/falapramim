@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'core/providers.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/theme_mode.dart';
 
 class PranchasApp extends ConsumerStatefulWidget {
   const PranchasApp({super.key});
@@ -29,6 +30,7 @@ class _PranchasAppState extends ConsumerState<PranchasApp> {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
+      themeMode: ref.watch(themeModeProvider),
       routerConfig: _router,
     );
   }

@@ -56,9 +56,19 @@ final class BoardsRepository {
         'WHERE deleted_at IS NULL',
       );
       await tx.execute(
-        'INSERT INTO boards (id, owner_id, name, grid_columns, position, '
-        'created_at, updated_at) VALUES (?, ?, ?, 3, ?, ?, ?)',
-        [id, _ownerId, name.trim(), next['p'], now, now],
+        'INSERT INTO boards (id, owner_id, name, grid_columns, grid_rows, '
+        'align_x, align_y, position, created_at, updated_at) '
+        "VALUES (?, ?, ?, ?, ?, 'center', 'center', ?, ?, ?)",
+        [
+          id,
+          _ownerId,
+          name.trim(),
+          Board.defaultColumns,
+          Board.defaultRows,
+          next['p'],
+          now,
+          now,
+        ],
       );
     });
     return id;
@@ -69,9 +79,24 @@ final class BoardsRepository {
     [name.trim(), nowUtc(), id],
   );
 
-  Future<void> setGridColumns(String id, int columns) => _db.execute(
-    'UPDATE boards SET grid_columns = ?, updated_at = ? WHERE id = ?',
-    [columns, nowUtc(), id],
+  /// Grava a grade e o alinhamento da prancha.
+  Future<void> setLayout(
+    String id, {
+    required int columns,
+    required int rows,
+    required GridAlign alignX,
+    required GridAlign alignY,
+  }) => _db.execute(
+    'UPDATE boards SET grid_columns = ?, grid_rows = ?, align_x = ?, '
+    'align_y = ?, updated_at = ? WHERE id = ?',
+    [
+      columns.clamp(Board.minCells, Board.maxCells),
+      rows.clamp(Board.minCells, Board.maxCells),
+      alignX.name,
+      alignY.name,
+      nowUtc(),
+      id,
+    ],
   );
 
   Future<void> deleteBoard(String id) async {
