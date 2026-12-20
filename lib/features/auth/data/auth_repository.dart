@@ -11,28 +11,34 @@ abstract interface class AuthRepository {
   String? get userId;
   Stream<String?> get userChanges;
   bool get canSignOut;
+
+  /// Web: prepara o botão oficial do Google (que o app mostra com
+  /// `googleWebButton`) e tenta entrar sem toque se a pessoa já estiver
+  /// logada no Google neste navegador. Fora do web, não faz nada.
+  Future<void> prepareGoogleButton();
+
+  /// Erros do login pelo botão do Google (web).
+  Stream<Object> get signInErrors;
+
+  /// Login nativo do Google (iOS e Android).
   Future<void> signInWithGoogle();
   Future<void> signOut();
 }
 
 /// Login com Google trocado por uma sessão do Supabase.
 ///
-/// No iOS e Android usa o login nativo (google_sign_in) e entrega o ID token
-/// ao Supabase. No web usa o redirecionamento OAuth do próprio Supabase,
-/// porque o google_sign_in não abre o login a partir de um botão do app ali.
+/// Nos dois casos o Google entrega um ID token e o Supabase o troca por uma
+/// sessão (`signInWithIdToken`), sem sair do app:
+/// - iOS e Android: login nativo (google_sign_in).
+/// - Web: botão oficial do Google (Google Identity Services). O login abre
+///   numa janela do próprio Google, ou nem abre, se a pessoa já estiver
+///   logada no Google neste navegador.
 final class SupabaseAuthRepository implements AuthRepository {
-  SupabaseAuthRepository(
-    this._client, {
-    Future<void> Function()? beforeRedirect,
-  }) : _beforeRedirect = beforeRedirect;
+  SupabaseAuthRepository(this._client);
 
   final SupabaseClient _client;
-
-  /// Chamado antes de sair da página para o login do Google (web). O Safari
-  /// guarda a página antiga congelada no histórico; se ela ainda segura o
-  /// banco local, a página que volta do login espera por ele para sempre.
-  final Future<void> Function()? _beforeRedirect;
   bool _googleReady = false;
+  final _errors = StreamController<Object>.broadcast();
 
   static const _scopes = ['email', 'profile'];
 
@@ -59,18 +65,42 @@ final class SupabaseAuthRepository implements AuthRepository {
   bool get canSignOut => true;
 
   @override
-  Future<void> signInWithGoogle() async {
-    if (kIsWeb) {
-      await _beforeRedirect?.call();
-      await _client.auth.signInWithOAuth(
-        OAuthProvider.google,
-        // Volta para a pasta do app (ex.: GitHub Pages em /falapramim/),
-        // sem rota nem query.
-        redirectTo: Uri.base.resolve('.').toString(),
-      );
+  Stream<Object> get signInErrors => _errors.stream;
+
+  @override
+  Future<void> prepareGoogleButton() async {
+    if (!kIsWeb) return;
+    final google = GoogleSignIn.instance;
+    if (!_googleReady) {
+      await google.initialize(clientId: _orNull(Env.googleWebClientId));
+      _googleReady = true;
+      google.authenticationEvents.listen(_onWebEvent, onError: _errors.add);
+    }
+    if (_client.auth.currentSession == null) {
+      google.attemptLightweightAuthentication()?.ignore();
+    }
+  }
+
+  Future<void> _onWebEvent(GoogleSignInAuthenticationEvent event) async {
+    if (event is! GoogleSignInAuthenticationEventSignIn) return;
+    if (_client.auth.currentSession != null) return;
+    final idToken = event.user.authentication.idToken;
+    if (idToken == null) {
+      _errors.add(const AuthException('O Google não devolveu o ID token.'));
       return;
     }
+    try {
+      await _client.auth.signInWithIdToken(
+        provider: OAuthProvider.google,
+        idToken: idToken,
+      );
+    } catch (e) {
+      _errors.add(e);
+    }
+  }
 
+  @override
+  Future<void> signInWithGoogle() async {
     final google = GoogleSignIn.instance;
     if (!_googleReady) {
       await google.initialize(
@@ -100,7 +130,9 @@ final class SupabaseAuthRepository implements AuthRepository {
 
   @override
   Future<void> signOut() async {
-    if (!kIsWeb && _googleReady) {
+    // No web, sair do Google também desliga a entrada automática, senão o
+    // app entraria de novo sozinho logo depois de sair.
+    if (_googleReady) {
       await GoogleSignIn.instance.signOut();
     }
     await _client.auth.signOut();
@@ -121,6 +153,12 @@ final class LocalAuthRepository implements AuthRepository {
 
   @override
   bool get canSignOut => false;
+
+  @override
+  Future<void> prepareGoogleButton() async {}
+
+  @override
+  Stream<Object> get signInErrors => const Stream.empty();
 
   @override
   Future<void> signInWithGoogle() async {}

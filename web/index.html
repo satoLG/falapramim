@@ -47,13 +47,87 @@
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#131313">
   <link rel="manifest" href="manifest.json">
   <style>
-    #login-handoff {
-      font: 1.25rem/1.4 system-ui, sans-serif;
-      text-align: center;
-      margin: 30vh 1.5rem 0;
+    /* Tela de carregamento: aparece até o app desenhar a primeira tela. */
+    html, body { margin: 0; height: 100%; }
+    body { background: #F9F9F9; }
+    #loading {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      place-content: center;
+      justify-items: center;
+      gap: 28px;
+      background: #F9F9F9;
+      color: #1F1F1F;
+      font: 600 1.5rem/1.2 system-ui, -apple-system, sans-serif;
+      transition: opacity 250ms ease;
+    }
+    #loading.done { opacity: 0; pointer-events: none; }
+    #loading img { width: 112px; height: 112px; border-radius: 26px; }
+    @property --arc-start { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+    @property --arc-end { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+    @property --progress-dash-animation {
+      syntax: "*";
+      inherits: false;
+      initial-value: , progress-dash 3s ease-in-out infinite;
+    }
+    progress.loading-spinner:indeterminate::-webkit-progress-bar { display: none; background: none; }
+    progress.loading-spinner:indeterminate::-webkit-progress-value { display: none; background: none; }
+    progress.loading-spinner:indeterminate::-moz-progress-bar { display: none; background: none; }
+    progress.loading-spinner:indeterminate {
+      --_from: calc(90deg + var(--arc-start, 0deg));
+      --_to: calc(90deg + var(--arc-end, 158deg));
+      --size: 32px;
+      --thickness: 3px;
+      --spinner-color: #5F5F5F;
+      --track-color: #E3E3E3;
+      --_used-spinner-duration: 1.5s;
+      width: var(--size);
+      height: var(--size);
+      border-radius: 50%;
+      appearance: none;
+      border: 0;
+      background: conic-gradient(
+          from var(--_from),
+          var(--spinner-color) calc(var(--_to) - var(--_from)),
+          transparent 0
+        )
+        var(--track-color);
+      mask-image: radial-gradient(
+        farthest-side,
+        transparent calc(100% - var(--thickness)),
+        black calc(100% - var(--thickness))
+      );
+      animation:
+        progress-spin var(--_used-spinner-duration) linear infinite
+        var(--progress-dash-animation, );
+    }
+    @keyframes progress-spin { to { rotate: 1turn; } }
+    @keyframes progress-dash {
+      from { --arc-start: 0deg; --arc-end: 3deg; }
+      50% { --arc-start: 100deg; --arc-end: 358deg; }
+      to { --arc-start: 360deg; --arc-end: 363deg; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      progress.loading-spinner:indeterminate {
+        --_used-spinner-duration: 6s;
+        --progress-dash-animation: ;
+        --arc-end: 158deg;
+      }
+    }
+    @media (forced-colors: active) {
+      progress.loading-spinner:indeterminate {
+        forced-color-adjust: none;
+        --spinner-color: CanvasText;
+        --track-color: Canvas;
+      }
     }
     @media (prefers-color-scheme: dark) {
-      body { background: #131313; color: #eee; }
+      body, #loading { background: #131313; color: #ECECEC; }
+      progress.loading-spinner:indeterminate {
+        --spinner-color: #BDBDBD;
+        --track-color: #2E2E2E;
+      }
     }
   </style>
 </head>
@@ -66,61 +140,19 @@
     For more details:
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
-  <p id="login-handoff" hidden></p>
+  <div id="loading">
+    <img src="icons/Icon-192.png" alt="">
+    <span>Fala pra mim</span>
+    <progress class="loading-spinner" aria-label="Carregando"></progress>
+  </div>
   <script>
-    // Retorno do login do Google. No app instalado no iPhone, o login abre
-    // numa tela do Safari por cima do app, e o app continua aberto embaixo,
-    // segurando o banco local. Esta tela não abre outro app: entrega o
-    // código de login ao app aberto e pede para fechar. Sem app aberto
-    // (login feito numa aba comum), carrega o app aqui mesmo.
-    (() => {
-      const loadApp = () => {
-        const script = document.createElement('script');
-        script.src = 'flutter_bootstrap.js';
-        script.async = true;
-        document.body.append(script);
-      };
-      const code = new URLSearchParams(location.search).get('code');
-      if (!code || !('BroadcastChannel' in window)) {
-        loadApp();
-        return;
-      }
-      const message = document.getElementById('login-handoff');
-      const show = (text) => {
-        message.textContent = text;
-        message.hidden = false;
-      };
-      const channel = new BroadcastChannel('falapramim-login');
-      let handedOff = false;
-      let finished = false;
-      channel.onmessage = ({ data }) => {
-        if (data === 'pong' && !handedOff) {
-          handedOff = true;
-          history.replaceState(history.state, '', location.pathname);
-          channel.postMessage(`code:${code}`);
-          show('Entrando...');
-        } else if (data === 'done' && handedOff) {
-          finished = true;
-          show('Pronto. Feche esta tela para voltar ao app.');
-          window.close();
-        } else if (data === 'failed' && handedOff && !finished) {
-          show('Não deu para entrar. Feche esta tela e tente de novo.');
-        }
-      };
-      channel.postMessage('ping');
-      setTimeout(() => {
-        if (handedOff) return;
-        channel.close();
-        loadApp();
-      }, 1500);
-    })();
-
-    // O app fecha o banco local antes de sair para o login numa aba comum.
-    // Se o navegador devolver essa página congelada (voltar no histórico),
-    // ela não tem mais banco: recarrega.
-    window.addEventListener('pageshow', (event) => {
-      if (event.persisted) location.reload();
-    });
+    window.addEventListener('flutter-first-frame', () => {
+      const loading = document.getElementById('loading');
+      loading.classList.add('done');
+      loading.addEventListener('transitionend', () => loading.remove(), { once: true });
+      setTimeout(() => loading.remove(), 500);
+    }, { once: true });
   </script>
+  <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

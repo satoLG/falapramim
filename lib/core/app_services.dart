@@ -1,5 +1,3 @@
-import 'package:flutter/foundation.dart';
-import 'package:logging/logging.dart';
 import 'package:powersync/powersync.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -17,9 +15,6 @@ import 'boot_stage.dart';
 import 'config/env.dart';
 import 'db/database.dart';
 import 'web/auth_url.dart';
-import 'web/login_handoff.dart';
-
-final _log = Logger('AppServices');
 
 /// Tudo o que o app precisa, montado uma vez na inicialização.
 final class AppServices {
@@ -48,52 +43,22 @@ final class AppServices {
 
     SupabaseClient? supabase;
     if (withBackend) {
-      // O retorno do login (OAuth) fica por conta do app, não da biblioteca:
-      // no Safari do iPhone a troca automática do código travava a abertura
-      // (tela preta, com o ?code= ainda no endereço). O código sai do
-      // endereço antes de tudo, para recarregar nunca reusar um código gasto,
-      // e a troca tem limite de tempo: no pior caso o app abre na tela de
-      // entrar.
-      final loginCode = kIsWeb ? loginCodeFrom(Uri.base) : null;
+      // O login no web é pelo botão do Google, sem redirecionamento. Se
+      // sobrou algum parâmetro de login antigo no endereço, sai daqui.
       clearAuthParamsFromUrl();
       enterBootStage('Supabase');
       await Supabase.initialize(
         url: Env.supabaseUrl,
         publishableKey: Env.supabasePublishableKey,
-        authOptions: FlutterAuthClientOptions(detectSessionInUri: !kIsWeb),
+        authOptions: const FlutterAuthClientOptions(detectSessionInUri: false),
       );
-      final client = supabase = Supabase.instance.client;
-      if (kIsWeb) {
-        listenForLoginHandoff(
-          exchange: (code) => client.auth
-              .exchangeCodeForSession(code)
-              .timeout(const Duration(seconds: 15)),
-          recover: client.auth.recoverSession,
-          signedIn: () => client.auth.currentSession != null,
-        );
-      }
-      if (loginCode != null) {
-        enterBootStage('login');
-        try {
-          await client.auth
-              .exchangeCodeForSession(loginCode)
-              .timeout(const Duration(seconds: 15));
-        } catch (e) {
-          _log.warning('Login não concluído: $e');
-        }
-      }
+      supabase = Supabase.instance.client;
     }
 
     enterBootStage('banco local');
     final db = await openDatabase(withBackend: withBackend);
     final AuthRepository auth = supabase != null
-        ? SupabaseAuthRepository(
-            supabase,
-            // No app instalado o login abre por cima e esta tela continua
-            // aberta, usando o banco: fechar só numa aba comum, que sai
-            // da página.
-            beforeRedirect: isInstalledWebApp() ? null : db.close,
-          )
+        ? SupabaseAuthRepository(supabase)
         : LocalAuthRepository();
 
     enterBootStage('arquivos');

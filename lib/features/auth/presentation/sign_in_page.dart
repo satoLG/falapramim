@@ -1,9 +1,13 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/providers.dart';
 import '../../../core/theme/theme_mode.dart';
 import '../../../core/ui/app_icon.dart';
+import 'google_web_button.dart';
 
 class SignInPage extends ConsumerStatefulWidget {
   const SignInPage({super.key});
@@ -15,15 +19,37 @@ class SignInPage extends ConsumerStatefulWidget {
 class _SignInPageState extends ConsumerState<SignInPage> {
   bool _busy = false;
 
+  /// Web: o botão do Google só aparece depois de pronto.
+  late final Future<void> _googleReady;
+  StreamSubscription<Object>? _errors;
+
+  @override
+  void initState() {
+    super.initState();
+    final auth = ref.read(authProvider);
+    _googleReady = auth.prepareGoogleButton();
+    _errors = auth.signInErrors.listen(_showError);
+  }
+
+  @override
+  void dispose() {
+    _errors?.cancel();
+    super.dispose();
+  }
+
+  void _showError(Object error) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('Não deu para entrar: $error')));
+  }
+
   Future<void> _signIn() async {
     setState(() => _busy = true);
     try {
       await ref.read(authProvider).signInWithGoogle();
     } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Não deu para entrar: $e')));
+      _showError(e);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -55,20 +81,50 @@ class _SignInPageState extends ConsumerState<SignInPage> {
                 ),
               ),
               const SizedBox(height: 48),
-              FilledButton.icon(
-                onPressed: _busy ? null : _signIn,
-                icon: _busy
-                    ? const SizedBox.square(
-                        dimension: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const AppIcon(AppIcons.logIn, size: 20),
-                label: const Text('Entrar com Google'),
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(260, 56),
-                  textStyle: const TextStyle(fontSize: 16),
+              if (kIsWeb)
+                SizedBox(
+                  width: 300,
+                  height: 56,
+                  child: FutureBuilder<void>(
+                    future: _googleReady,
+                    builder: (context, snapshot) {
+                      if (snapshot.connectionState != ConnectionState.done) {
+                        return const Center(
+                          child: SizedBox.square(
+                            dimension: 24,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        );
+                      }
+                      if (snapshot.hasError) {
+                        return Center(
+                          child: Text('Não deu para carregar o login: '
+                              '${snapshot.error}'),
+                        );
+                      }
+                      final dark = theme.brightness == Brightness.dark;
+                      return KeyedSubtree(
+                        key: ValueKey(dark),
+                        child: googleWebButton(dark: dark),
+                      );
+                    },
+                  ),
+                )
+              else
+                FilledButton.icon(
+                  onPressed: _busy ? null : _signIn,
+                  icon: _busy
+                      ? const SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const AppIcon(AppIcons.logIn, size: 20),
+                  label: const Text('Entrar com Google'),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(260, 56),
+                    textStyle: const TextStyle(fontSize: 16),
+                  ),
                 ),
-              ),
             ],
           ),
         ),
