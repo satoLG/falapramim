@@ -7,4 +7,7 @@ import 'google_web_button_stub.dart'
 /// Botão oficial "Fazer login com o Google" (web). O Google desenha o botão
 /// e cuida do login; o resultado chega pelo repositório de login. Fora do
 /// web, não mostra nada.
-Widget googleWebButton({required bool dark}) => impl.googleWebButton(dark: dark);
+///
+/// Sempre no tema claro: o Google escolhe a cor ao criar o botão, e trocar
+/// depois obriga a recriar (ele pisca e perde a conta já reconhecida).
+Widget googleWebButton() => impl.googleWebButton();

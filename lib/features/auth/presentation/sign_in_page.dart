@@ -21,6 +21,9 @@ class _SignInPageState extends ConsumerState<SignInPage> {
 
   /// Web: o botão do Google só aparece depois de pronto.
   late final Future<void> _googleReady;
+
+  /// Criado uma vez: o Google desenha o botão ao criar o widget.
+  final Widget _googleButton = googleWebButton();
   StreamSubscription<Object>? _errors;
 
   @override
@@ -102,11 +105,9 @@ class _SignInPageState extends ConsumerState<SignInPage> {
                               '${snapshot.error}'),
                         );
                       }
-                      final dark = theme.brightness == Brightness.dark;
-                      return KeyedSubtree(
-                        key: ValueKey(dark),
-                        child: googleWebButton(dark: dark),
-                      );
+                      // A mesma instância sempre: trocar o tema não
+                      // recria o botão do Google.
+                      return _googleButton;
                     },
                   ),
                 )
