@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app.dart';
 import 'core/app_services.dart';
+import 'core/boot_stage.dart';
 import 'core/providers.dart';
 import 'core/theme/theme_mode.dart';
 import 'core/ui/startup_error_app.dart';
@@ -21,16 +22,24 @@ Future<void> main() async {
     debugPrint('[${r.loggerName}] ${r.level.name}: ${r.message}');
   });
 
+  // Se a abertura travar, mostra onde em vez de deixar a tela vazia.
+  final watchdog = Timer(const Duration(seconds: 20), () {
+    runApp(StartupErrorApp(error: 'A abertura travou no passo: $bootStage'));
+  });
   final AppServices services;
   try {
     services = await AppServices.init();
+    enterBootStage('preferências');
   } catch (e, stack) {
+    watchdog.cancel();
     // Sem isso, um erro na abertura deixa só uma tela vazia.
     Logger('main').severe('Falha ao abrir', e, stack);
     runApp(StartupErrorApp(error: e));
     return;
   }
   final preferences = await SharedPreferences.getInstance();
+  watchdog.cancel();
+  enterBootStage('tela');
   // Voz salva neste aparelho (ou a melhor em pt-BR); sem esperar a lista
   // de vozes para não atrasar a abertura.
   unawaited(

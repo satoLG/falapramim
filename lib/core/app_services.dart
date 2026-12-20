@@ -13,6 +13,7 @@ import '../features/speech/speech_service.dart';
 import '../features/speech/device_tts.dart';
 import '../features/speech/neural_voice.dart';
 import '../features/sync/sync_controller.dart';
+import 'boot_stage.dart';
 import 'config/env.dart';
 import 'db/database.dart';
 import 'web/auth_url.dart';
@@ -54,6 +55,7 @@ final class AppServices {
       // entrar.
       final loginCode = kIsWeb ? loginCodeFrom(Uri.base) : null;
       clearAuthParamsFromUrl();
+      enterBootStage('Supabase');
       await Supabase.initialize(
         url: Env.supabaseUrl,
         publishableKey: Env.supabasePublishableKey,
@@ -61,6 +63,7 @@ final class AppServices {
       );
       supabase = Supabase.instance.client;
       if (loginCode != null) {
+        enterBootStage('login');
         try {
           await supabase.auth
               .exchangeCodeForSession(loginCode)
@@ -71,11 +74,13 @@ final class AppServices {
       }
     }
 
+    enterBootStage('banco local');
     final db = await openDatabase(withBackend: withBackend);
     final AuthRepository auth = supabase != null
         ? SupabaseAuthRepository(supabase)
         : LocalAuthRepository();
 
+    enterBootStage('arquivos');
     final media = MediaStore(
       db: db,
       local: await createLocalMediaStorage(),
@@ -84,6 +89,7 @@ final class AppServices {
           : LocalOnlyRemoteStorage(),
     );
 
+    enterBootStage('sincronização');
     final sync = SyncController(
       db: db,
       auth: auth,
