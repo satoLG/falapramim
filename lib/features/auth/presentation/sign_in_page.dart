@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/providers.dart';
 import '../../../core/theme/theme_mode.dart';
+import '../../../core/ui/app_logo.dart';
 import '../../../core/ui/app_icon.dart';
 import 'google_web_button.dart';
 
@@ -68,14 +69,7 @@ class _SignInPageState extends ConsumerState<SignInPage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(28),
-                child: Image.asset(
-                  'assets/brand/icon.png',
-                  width: 120,
-                  height: 120,
-                ),
-              ),
+              const AppLogo(),
               const SizedBox(height: 20),
               Text(
                 'Fala pra mim',

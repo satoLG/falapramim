@@ -5,7 +5,7 @@
 //   a cópia salva só entra sem internet.
 // - Supabase, PowerSync e outros domínios passam direto.
 
-const CACHE = 'pranchas-shell-v4';
+const CACHE = 'pranchas-shell-v5';
 
 const CORE = [
   './',
@@ -26,10 +26,7 @@ const CORE = [
   'assets/fonts/MaterialIcons-Regular.otf',
   'icons/Icon-192.png',
   'icons/Icon-512.png',
-  'icons/splash-base.png',
-  'icons/splash-hand.png',
-  'icons/splash-bubble.png',
-  'icons/splash-note.png',
+  'icons/logo.svg',
 ];
 
 self.addEventListener('install', (event) => {
