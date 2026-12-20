@@ -46,7 +46,23 @@
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F9F9F9">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#131313">
   <link rel="manifest" href="manifest.json">
+  <!-- Mesmas fontes do app (assets/fonts): a abertura já usa o arquivo que
+       o Flutter vai carregar, então o título não troca de fonte. -->
+  <link rel="preload" href="assets/assets/fonts/Fraunces-SemiBold.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="assets/assets/fonts/Literata-Regular.ttf" as="font" type="font/ttf" crossorigin>
   <style>
+    @font-face {
+      font-family: "Fraunces";
+      font-weight: 600;
+      font-display: block;
+      src: url("assets/assets/fonts/Fraunces-SemiBold.ttf") format("truetype");
+    }
+    @font-face {
+      font-family: "Literata";
+      font-weight: 400;
+      font-display: block;
+      src: url("assets/assets/fonts/Literata-Regular.ttf") format("truetype");
+    }
     /* Tela de carregamento: aparece até o app desenhar a primeira tela. */
     html, body { margin: 0; height: 100%; }
     body { background: #F9F9F9; }
@@ -65,7 +81,7 @@
       box-sizing: border-box;
       background: #F9F9F9;
       color: #1F1F1F;
-      font: 600 28px/36px system-ui, -apple-system, sans-serif;
+      font: 600 28px/36px "Fraunces", Georgia, serif;
       transition: opacity 350ms ease;
     }
     #loading > span { margin-top: 20px; }

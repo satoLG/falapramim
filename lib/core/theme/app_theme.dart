@@ -14,8 +14,28 @@ abstract final class AppTheme {
       brightness: brightness,
       dynamicSchemeVariant: DynamicSchemeVariant.monochrome,
     );
+    // Literata no texto e Fraunces nos títulos: as fontes do site ABE,
+    // embutidas em assets/fonts.
+    final base = ThemeData(brightness: brightness).textTheme.apply(
+      fontFamily: 'Literata',
+      bodyColor: scheme.onSurface,
+      displayColor: scheme.onSurface,
+    );
+    TextStyle? heading(TextStyle? s) =>
+        s?.copyWith(fontFamily: 'Fraunces', fontWeight: FontWeight.w600);
+    final textTheme = base.copyWith(
+      displayLarge: heading(base.displayLarge),
+      displayMedium: heading(base.displayMedium),
+      displaySmall: heading(base.displaySmall),
+      headlineLarge: heading(base.headlineLarge),
+      headlineMedium: heading(base.headlineMedium),
+      headlineSmall: heading(base.headlineSmall),
+      titleLarge: heading(base.titleLarge),
+    );
     return ThemeData(
       colorScheme: scheme,
+      fontFamily: 'Literata',
+      textTheme: textTheme,
       useMaterial3: true,
       visualDensity: VisualDensity.standard,
       scaffoldBackgroundColor: scheme.surface,
@@ -25,6 +45,7 @@ abstract final class AppTheme {
         foregroundColor: scheme.onSurface,
         scrolledUnderElevation: 0,
         titleTextStyle: TextStyle(
+          fontFamily: 'Fraunces',
           fontSize: 22,
           fontWeight: FontWeight.w600,
           color: scheme.onSurface,

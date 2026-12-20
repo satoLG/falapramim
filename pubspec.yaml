@@ -41,3 +41,21 @@ flutter:
     - assets/brand/
     - assets/symbols/
     - assets/rive/
+
+  # Fontes do app (as mesmas do site ABE), embutidas para abrir sempre com
+  # elas, também na abertura (web/index.html usa os mesmos arquivos).
+  # Licença SIL OFL 1.1: assets/fonts/OFL-*.txt.
+  fonts:
+    - family: Literata
+      fonts:
+        - asset: assets/fonts/Literata-Regular.ttf
+        - asset: assets/fonts/Literata-Italic.ttf
+          style: italic
+        - asset: assets/fonts/Literata-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Literata-Bold.ttf
+          weight: 700
+    - family: Fraunces
+      fonts:
+        - asset: assets/fonts/Fraunces-SemiBold.ttf
+          weight: 600
