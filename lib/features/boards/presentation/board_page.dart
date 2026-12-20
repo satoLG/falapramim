@@ -195,9 +195,9 @@ class _GridSkeleton extends StatelessWidget {
         crossAxisSpacing: 12,
         childAspectRatio: 0.85,
         physics: const NeverScrollableScrollPhysics(),
-        children: const [
+        children: [
           for (var i = 0; i < Board.defaultColumns * Board.defaultRows; i++)
-            SkeletonBox(),
+            const SkeletonBox(),
         ],
       ),
     );
