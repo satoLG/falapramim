@@ -59,60 +59,92 @@ class _BoardDialogState extends State<_BoardDialog> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return AlertDialog(
-      contentPadding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
-      content: SizedBox(
-        width: 360,
+    final title = widget.initialName.isEmpty ? 'Criar prancha' : 'Editar prancha';
+    return Dialog(
+      clipBehavior: Clip.antiAlias,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 400),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            TextField(
-              controller: _name,
-              autofocus: widget.initialName.isEmpty,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(labelText: 'Nome'),
-              onSubmitted: (_) => _submit(),
-            ),
-            const SizedBox(height: 20),
-            Text(
-              'Símbolo',
-              style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 13),
-            ),
-            const SizedBox(height: 8),
-            Flexible(
-              child: SingleChildScrollView(
-                child: Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    for (final entry in boardSymbols.entries)
-                      _SymbolChoice(
-                        name: entry.key,
-                        label: entry.value,
-                        selected: entry.key == _icon,
-                        used: widget.used.contains(entry.key),
-                        onTap: () => setState(() => _icon = entry.key),
+            // Cabeçalho fixo: fica no topo enquanto o resto rola, sem fundo
+            // próprio (usa o do modal), com as ações sempre à mão.
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 16, 12, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w600,
                       ),
-                  ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Cancelar',
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const AppIcon(AppIcons.close),
+                  ),
+                  const SizedBox(width: 4),
+                  FilledIconAction(
+                    icon: AppIcons.check,
+                    tooltip: 'Salvar',
+                    onPressed: _submit,
+                  ),
+                ],
+              ),
+            ),
+            Flexible(
+              // Material próprio da área que rola: o destaque do símbolo
+              // escolhido é pintado aqui e rola junto (antes ficava preso
+              // no lugar, por cima do campo de nome).
+              child: Material(
+                type: MaterialType.transparency,
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(24, 4, 24, 24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      TextField(
+                        controller: _name,
+                        autofocus: widget.initialName.isEmpty,
+                        textCapitalization: TextCapitalization.sentences,
+                        decoration: const InputDecoration(labelText: 'Nome'),
+                        onSubmitted: (_) => _submit(),
+                      ),
+                      const SizedBox(height: 20),
+                      Text(
+                        'Símbolo',
+                        style: TextStyle(
+                          color: scheme.onSurfaceVariant,
+                          fontSize: 13,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          for (final entry in boardSymbols.entries)
+                            _SymbolChoice(
+                              name: entry.key,
+                              label: entry.value,
+                              selected: entry.key == _icon,
+                              used: widget.used.contains(entry.key),
+                              onTap: () => setState(() => _icon = entry.key),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
           ],
         ),
       ),
-      actions: [
-        IconButton(
-          tooltip: 'Cancelar',
-          onPressed: () => Navigator.of(context).pop(),
-          icon: const AppIcon(AppIcons.close),
-        ),
-        FilledIconAction(
-          icon: AppIcons.check,
-          tooltip: 'Salvar',
-          onPressed: _submit,
-        ),
-      ],
     );
   }
 }

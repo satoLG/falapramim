@@ -79,11 +79,15 @@
       place-items: center;
     }
     #loading.done { opacity: 0; pointer-events: none; }
-    /* Botão do Google: o quadro dele é claro; sem isto, no tema escuro o
-       navegador pinta um fundo branco atrás do botão. */
-    flt-platform-view iframe[src^="https://accounts.google.com/"] {
+    /* Quadros do Google (o botão e a janelinha "Continuar como"): o
+       conteúdo deles é claro; sem isto, no tema escuro o navegador pinta um
+       fundo branco atrás do quadro. */
+    iframe[src^="https://accounts.google.com/"],
+    #credential_picker_container,
+    #credential_picker_container iframe {
       color-scheme: light;
     }
+    #credential_picker_container { background: transparent !important; }
     /* Logo da abertura, em camadas tiradas do ícone (icons/splash-*.png):
        a base (fundo e linha), a mão, o balão e a nota (dentro do balão,
        para balançarem juntos).
