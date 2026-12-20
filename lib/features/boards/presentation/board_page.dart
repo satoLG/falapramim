@@ -5,6 +5,7 @@ import '../../../core/config/env.dart';
 import '../../../core/providers.dart';
 import '../../../core/ui/app_icon.dart';
 import '../../../core/ui/mascot.dart';
+import '../../../core/ui/mascot_help.dart';
 import '../../../core/ui/motion.dart';
 import '../domain/board.dart';
 import 'widgets/board_card_tile.dart';
@@ -55,7 +56,9 @@ class _BoardPageState extends ConsumerState<BoardPage> {
             : null,
         title: Row(
           children: [
-            const _BoardMascot(),
+            MascotHelpButton(
+              topic: _editing ? HelpTopic.boardEditing : HelpTopic.board,
+            ),
             const SizedBox(width: 8),
             Expanded(
               child: Text(board?.name ?? '', overflow: TextOverflow.ellipsis),
@@ -225,24 +228,6 @@ class _GridSkeleton extends StatelessWidget {
             const SkeletonBox(),
         ],
       ),
-    );
-  }
-}
-
-/// Balãozinho no título: fala junto com os cards e olha para a nuvem
-/// enquanto sincroniza.
-class _BoardMascot extends ConsumerWidget {
-  const _BoardMascot();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final speaking = ref.watch(speechProvider).speaking;
-    final status = Env.hasBackend ? ref.watch(syncStatusProvider).value : null;
-    final syncing = status != null && (status.uploading || status.downloading);
-    return ValueListenableBuilder<String?>(
-      valueListenable: speaking,
-      builder: (context, key, _) =>
-          Mascot(size: 44, talking: key != null, syncing: syncing),
     );
   }
 }

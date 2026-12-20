@@ -6,6 +6,7 @@ import '../../../core/config/env.dart';
 import '../../../core/providers.dart';
 import '../../../core/theme/theme_mode.dart';
 import '../../../core/ui/app_icon.dart';
+import '../../../core/ui/mascot_help.dart';
 import '../../../core/ui/motion.dart';
 import '../../../core/ui/board_symbol.dart';
 import '../../speech/voice_sheet.dart';
@@ -38,7 +39,7 @@ class BoardsPage extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Minhas pranchas'),
+        title: const MascotHelpButton(topic: HelpTopic.home),
         actions: [
           if (Env.hasBackend) const SyncIndicator(),
           IconButton(

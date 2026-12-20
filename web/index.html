@@ -43,7 +43,7 @@
 
   <title>Fala pra mim</title>
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F9F9F9">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F6F2EA">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#131313">
   <link rel="manifest" href="manifest.json">
   <!-- Mesmas fontes do app (assets/fonts): a abertura já usa o arquivo que
@@ -65,7 +65,7 @@
     }
     /* Tela de carregamento: aparece até o app desenhar a primeira tela. */
     html, body { margin: 0; height: 100%; }
-    body { background: #F9F9F9; }
+    body { background: #F6F2EA; }
     /* Mesmas medidas e posição da tela de entrar do app (logo de 120 px,
        20 px, título de 28 px, espaço do botão), abaixo da barra de 56 px:
        na troca, logo e título ficam parados. */
@@ -79,10 +79,23 @@
       justify-items: center;
       padding-top: 56px;
       box-sizing: border-box;
-      background: #F9F9F9;
+      background: #F6F2EA;
       color: #1F1F1F;
+      isolation: isolate;
+      --doodle: rgb(58 50 38 / 0.075);
       font: 600 28px/36px "Fraunces", Georgia, serif;
       transition: opacity 350ms ease;
+    }
+    /* Os mesmos rabiscos do fundo do app (assets/brand/fundo.svg), no
+       mesmo tamanho e a partir do mesmo canto, então nada pula na troca. */
+    #loading::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background: var(--doodle);
+      -webkit-mask: url("icons/fundo.svg") 0 0 / 420px 420px repeat;
+      mask: url("icons/fundo.svg") 0 0 / 420px 420px repeat;
     }
     #loading > span { margin-top: 20px; }
     .loading-late {
@@ -172,6 +185,7 @@
     }
     @media (prefers-color-scheme: dark) {
       body, #loading { background: #131313; color: #ECECEC; }
+      #loading { --doodle: rgb(255 255 255 / 0.055); }
       progress.loading-spinner:indeterminate {
         --spinner-color: #BDBDBD;
         --track-color: #2E2E2E;

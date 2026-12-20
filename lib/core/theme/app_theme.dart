@@ -9,11 +9,22 @@ abstract final class AppTheme {
   static ThemeData dark() => _build(Brightness.dark);
 
   static ThemeData _build(Brightness brightness) {
-    final scheme = ColorScheme.fromSeed(
+    final mono = ColorScheme.fromSeed(
       seedColor: _seed,
       brightness: brightness,
       dynamicSchemeVariant: DynamicSchemeVariant.monochrome,
     );
+    // Tema claro cor de papel: off-white levemente quente.
+    final scheme = brightness == Brightness.light
+        ? mono.copyWith(
+            surface: const Color(0xFFF6F2EA),
+            surfaceContainerLowest: const Color(0xFFFCFAF6),
+            surfaceContainerLow: const Color(0xFFF2EEE5),
+            surfaceContainer: const Color(0xFFEDE8DE),
+            surfaceContainerHigh: const Color(0xFFE8E2D7),
+            surfaceContainerHighest: const Color(0xFFE2DCD0),
+          )
+        : mono;
     // Literata no texto e Fraunces nos títulos: as fontes do site ABE,
     // embutidas em assets/fonts.
     final base = ThemeData(brightness: brightness).textTheme.apply(
@@ -38,10 +49,16 @@ abstract final class AppTheme {
       textTheme: textTheme,
       useMaterial3: true,
       visualDensity: VisualDensity.standard,
-      scaffoldBackgroundColor: scheme.surface,
+      // O fundo (papel + rabiscos) vem do DoodleBackground, atrás de tudo.
+      scaffoldBackgroundColor: Colors.transparent,
       appBarTheme: AppBarTheme(
         centerTitle: false,
-        backgroundColor: scheme.surface,
+        // Transparente sobre os rabiscos; cor cheia quando algo rola por baixo.
+        backgroundColor: WidgetStateColor.resolveWith(
+          (states) => states.contains(WidgetState.scrolledUnder)
+              ? scheme.surface
+              : Colors.transparent,
+        ),
         foregroundColor: scheme.onSurface,
         scrolledUnderElevation: 0,
         titleTextStyle: TextStyle(

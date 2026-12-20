@@ -6,6 +6,7 @@ import 'core/providers.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_mode.dart';
+import 'core/ui/doodle_background.dart';
 
 class PranchasApp extends ConsumerStatefulWidget {
   const PranchasApp({super.key});
@@ -32,6 +33,8 @@ class _PranchasAppState extends ConsumerState<PranchasApp> {
       darkTheme: AppTheme.dark(),
       themeMode: ref.watch(themeModeProvider),
       routerConfig: _router,
+      builder: (context, child) =>
+          DoodleBackground(child: child ?? const SizedBox.shrink()),
     );
   }
 }
