@@ -1,6 +1,7 @@
 """Gera o ícone novo do Fala pra mim: mão + linha + balãozinho.
 
-A mão vem de tool/icone/hand.py (rode antes).
+As partes desenhadas à mão vêm de tool/icone/parts.json (rode antes
+hand_sketch.py e parts.py).
 
 Saídas:
 - web/icons/logo.svg            ícone estático (cantos arredondados)
@@ -12,8 +13,7 @@ Rode da raiz do projeto: python tool/icone/build_icon.py
 import json
 import re
 
-d = json.load(open('tool/icone/hand.json'))
-lx0, ly0, lx1, ly1 = d['line']
+P = json.load(open('tool/icone/parts.json'))
 BG = '#F4F4F2'
 INK = '#1F1F1F'
 S = 2.3  # escala do balãozinho (desenhado em tool/mascote/body.svg)
@@ -28,22 +28,22 @@ def art(rounded: bool) -> str:
     bg = (f'<rect width="1024" height="1024" rx="230" fill="{BG}"/>' if rounded
           else f'<rect width="1024" height="1024" fill="{BG}"/>')
     return f'''{bg}
-<g id="hand"><path d="{d['fill']}" fill="#fff"/><g fill="none" stroke="{INK}" stroke-width="{d['stroke']}" stroke-linecap="round" stroke-linejoin="round">{''.join(f'<path d="{x}"/>' for x in d['lines'])}<path d="{d['sparks']}"/></g></g>
-<rect id="line" x="{lx0}" y="{ly0}" width="{lx1 - lx0 + 1}" height="{ly1 - ly0 + 1}" rx="13" fill="{INK}"/>
+<g id="hand">{''.join(f'<path d="{x}" fill="#fff"/>' for x in P['handFills'])}{''.join(f'<path d="{x}" fill="{INK}"/>' for x in P['handInk'])}</g>
+<path id="line" d="{P['line']}" fill="{INK}"/>
 <g transform="translate({MX:.1f} {MY:.1f}) scale({S})">
  <g id="bub">
-  <path d="{BODY}" fill="#FAFAF7" stroke="{INK}" stroke-width="8.5" stroke-linejoin="round"/>
+  <path d="{P['bodyFill']}" fill="#FAFAF7"/><path d="{P['bodyInk']}" fill="{INK}"/>
   <g id="face" transform="translate(0 -78)">
    <ellipse cx="-40" cy="10" rx="8" ry="4.5" fill="#F2B8B0" opacity=".75"/>
    <ellipse cx="40" cy="10" rx="8" ry="4.5" fill="#F2B8B0" opacity=".75"/>
    <ellipse class="eye" cx="-22" cy="-6" rx="7" ry="9.5" fill="{INK}"/>
    <ellipse class="eye" cx="22" cy="-6" rx="7" ry="9.5" fill="{INK}"/>
-   <path id="smile" d="M -12 11 C -6 19 6 19 12 11" fill="none" stroke="{INK}" stroke-width="5.5" stroke-linecap="round"/>
+   <path id="smile" d="{P['smile']}" fill="{INK}"/>
    <ellipse id="mouth" cx="0" cy="16" rx="8" ry="6.5" fill="{INK}" opacity="0"/>
   </g>
  </g>
  <g transform="translate(70 -128) rotate(12)"><g id="note">
-  <path d="M 2 -22 L 2 0 M 2 -22 C 6 -18 10 -17 11 -12" fill="none" stroke="{INK}" stroke-width="4.5" stroke-linecap="round"/>
+  <path d="{P['note']}" fill="{INK}"/>
   <ellipse cx="-3" cy="1" rx="6.5" ry="5" transform="rotate(-20 -3 1)" fill="{INK}"/>
  </g></g>
 </g>'''

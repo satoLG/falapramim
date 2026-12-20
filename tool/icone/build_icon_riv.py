@@ -23,6 +23,7 @@ def inline(fr, prefix, parent, ox, oy, recolor=None, thick=None):
     return out
 
 groups = [{"id": "hand", "x": 0, "y": 0},
+          {"id": "line", "x": 500, "y": 511},
           {"id": "m", "x": MX, "y": MY, "scaleX": S, "scaleY": S},
           {"id": "bub", "parent": "m", "x": 0, "y": 0},
           {"id": "face", "parent": "bub", "x": 0, "y": -78},
@@ -31,8 +32,7 @@ groups = [{"id": "hand", "x": 0, "y": 0},
 shapes = [{"id": "bg", "type": "rect", "x": 512, "y": 512, "width": 1024, "height": 1024,
            "cornerRadius": 230, "fill": {"color": BG}}]
 shapes += inline(frag('icon_hand'), '', 'hand', 0, 0)
-shapes.append({"id": "line", "type": "rect", "x": (lx0 + lx1 + 1) / 2, "y": (ly0 + ly1 + 1) / 2,
-               "width": lx1 - lx0 + 1, "height": ly1 - ly0 + 1, "cornerRadius": 13, "fill": {"color": INK}})
+shapes += inline(frag('icon_line'), '', 'line', -500, -511)
 body = inline(frag('body'), '', 'bub', -80, -140, thick=8.5)
 body[0]['fill'] = {"color": "#FAFAF7"}
 shapes += body
