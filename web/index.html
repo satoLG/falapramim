@@ -54,6 +54,9 @@
     /* Tela de carregamento: aparece até o app desenhar a primeira tela. */
     html, body { margin: 0; height: 100%; }
     body { background: #F9F9F9; }
+    /* Mesmas medidas e posição da tela de entrar do app (logo de 120 px,
+       20 px, título de 28 px, espaço do botão), abaixo da barra de 56 px:
+       na troca, logo e título ficam parados. */
     #loading {
       position: fixed;
       inset: 0;
@@ -62,11 +65,18 @@
       display: grid;
       place-content: center;
       justify-items: center;
-      gap: 28px;
+      padding-top: 56px;
+      box-sizing: border-box;
       background: #F9F9F9;
       color: #1F1F1F;
-      font: 600 1.5rem/1.2 system-ui, -apple-system, sans-serif;
+      font: 600 28px/36px system-ui, -apple-system, sans-serif;
       transition: opacity 350ms ease;
+    }
+    #loading > span { margin-top: 20px; }
+    .loading-late {
+      height: 104px;
+      display: grid;
+      place-items: center;
     }
     #loading.done { opacity: 0; pointer-events: none; }
     /* Botão do Google: o quadro dele é claro; sem isto, no tema escuro o
@@ -86,7 +96,7 @@
        2,2 s  a nota de música salta para dentro do balão
        2,8 s  a nota pula duas vezes e o balão balança, até 4,2 s
        Se o app ainda não carregou, a mão segue tocando e a nota pulando. */
-    .logo { position: relative; width: 128px; height: 128px; }
+    .logo { position: relative; width: 120px; height: 120px; }
     .logo > div, .logo-note {
       position: absolute;
       inset: 0;
