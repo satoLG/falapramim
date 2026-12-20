@@ -17,6 +17,7 @@ import 'boot_stage.dart';
 import 'config/env.dart';
 import 'db/database.dart';
 import 'web/auth_url.dart';
+import 'web/login_handoff.dart';
 
 final _log = Logger('AppServices');
 
@@ -61,11 +62,20 @@ final class AppServices {
         publishableKey: Env.supabasePublishableKey,
         authOptions: FlutterAuthClientOptions(detectSessionInUri: !kIsWeb),
       );
-      supabase = Supabase.instance.client;
+      final client = supabase = Supabase.instance.client;
+      if (kIsWeb) {
+        listenForLoginHandoff(
+          exchange: (code) => client.auth
+              .exchangeCodeForSession(code)
+              .timeout(const Duration(seconds: 15)),
+          recover: client.auth.recoverSession,
+          signedIn: () => client.auth.currentSession != null,
+        );
+      }
       if (loginCode != null) {
         enterBootStage('login');
         try {
-          await supabase.auth
+          await client.auth
               .exchangeCodeForSession(loginCode)
               .timeout(const Duration(seconds: 15));
         } catch (e) {
@@ -77,7 +87,13 @@ final class AppServices {
     enterBootStage('banco local');
     final db = await openDatabase(withBackend: withBackend);
     final AuthRepository auth = supabase != null
-        ? SupabaseAuthRepository(supabase, beforeRedirect: db.close)
+        ? SupabaseAuthRepository(
+            supabase,
+            // No app instalado o login abre por cima e esta tela continua
+            // aberta, usando o banco: fechar só numa aba comum, que sai
+            // da página.
+            beforeRedirect: isInstalledWebApp() ? null : db.close,
+          )
         : LocalAuthRepository();
 
     enterBootStage('arquivos');

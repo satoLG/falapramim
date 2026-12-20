@@ -46,6 +46,16 @@
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F9F9F9">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#131313">
   <link rel="manifest" href="manifest.json">
+  <style>
+    #login-handoff {
+      font: 1.25rem/1.4 system-ui, sans-serif;
+      text-align: center;
+      margin: 30vh 1.5rem 0;
+    }
+    @media (prefers-color-scheme: dark) {
+      body { background: #131313; color: #eee; }
+    }
+  </style>
 </head>
 <body>
   <!--
@@ -56,14 +66,61 @@
     For more details:
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
+  <p id="login-handoff" hidden></p>
   <script>
-    // O app fecha o banco local antes de ir para o login do Google. Se o
-    // navegador devolver a página congelada (voltar no histórico), ela não
-    // tem mais banco: recarrega.
+    // Retorno do login do Google. No app instalado no iPhone, o login abre
+    // numa tela do Safari por cima do app, e o app continua aberto embaixo,
+    // segurando o banco local. Esta tela não abre outro app: entrega o
+    // código de login ao app aberto e pede para fechar. Sem app aberto
+    // (login feito numa aba comum), carrega o app aqui mesmo.
+    (() => {
+      const loadApp = () => {
+        const script = document.createElement('script');
+        script.src = 'flutter_bootstrap.js';
+        script.async = true;
+        document.body.append(script);
+      };
+      const code = new URLSearchParams(location.search).get('code');
+      if (!code || !('BroadcastChannel' in window)) {
+        loadApp();
+        return;
+      }
+      const message = document.getElementById('login-handoff');
+      const show = (text) => {
+        message.textContent = text;
+        message.hidden = false;
+      };
+      const channel = new BroadcastChannel('falapramim-login');
+      let handedOff = false;
+      let finished = false;
+      channel.onmessage = ({ data }) => {
+        if (data === 'pong' && !handedOff) {
+          handedOff = true;
+          history.replaceState(history.state, '', location.pathname);
+          channel.postMessage(`code:${code}`);
+          show('Entrando...');
+        } else if (data === 'done' && handedOff) {
+          finished = true;
+          show('Pronto. Feche esta tela para voltar ao app.');
+          window.close();
+        } else if (data === 'failed' && handedOff && !finished) {
+          show('Não deu para entrar. Feche esta tela e tente de novo.');
+        }
+      };
+      channel.postMessage('ping');
+      setTimeout(() => {
+        if (handedOff) return;
+        channel.close();
+        loadApp();
+      }, 1500);
+    })();
+
+    // O app fecha o banco local antes de sair para o login numa aba comum.
+    // Se o navegador devolver essa página congelada (voltar no histórico),
+    // ela não tem mais banco: recarrega.
     window.addEventListener('pageshow', (event) => {
       if (event.persisted) location.reload();
     });
   </script>
-  <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>
