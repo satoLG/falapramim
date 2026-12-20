@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/providers.dart';
 import '../../../../core/ui/app_icon.dart';
+import '../../../../core/ui/mascot.dart';
 import '../../../../core/ui/motion.dart';
 import '../../../audio/card_audio_recorder.dart';
 import '../../../speech/speech_service.dart';
@@ -189,6 +190,7 @@ class _CardEditorSheetState extends ConsumerState<CardEditorSheet> {
         imageFit: _fit,
       );
     }
+    if (_isNew) celebrateMascot();
     final image = _newImage;
     if (image != null) {
       await repo.setCardImage(cardId, image, mediaType: _newImageType);

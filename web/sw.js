@@ -5,7 +5,7 @@
 //   a cópia salva só entra sem internet.
 // - Supabase, PowerSync e outros domínios passam direto.
 
-const CACHE = 'pranchas-shell-v3';
+const CACHE = 'pranchas-shell-v4';
 
 const CORE = [
   './',
@@ -61,6 +61,21 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
+  // Motor do Rive (balãozinho), baixado do CDN na versão fixa do pacote:
+  // guardado na primeira vez, para o balão aparecer também sem internet.
+  if (url.hostname === 'cdn.jsdelivr.net' && url.pathname.includes('rive')) {
+    event.respondWith(
+      (async () => {
+        const cache = await caches.open(CACHE);
+        const cached = await cache.match(request);
+        if (cached) return cached;
+        const response = await fetch(request);
+        if (response.ok) cache.put(request, response.clone());
+        return response;
+      })(),
+    );
+    return;
+  }
   if (url.origin !== self.location.origin) return;
 
   // Rede primeiro, sempre conferindo com o servidor (sem o cache do

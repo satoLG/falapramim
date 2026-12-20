@@ -22,6 +22,7 @@ dependencies:
   logging: ^1.3.0
   material_ui: ^1.1.0
   path: ^1.9.1
+  rive: ^0.14.11
   path_provider: ^2.1.7
   powersync: ^2.6.5
   shared_preferences: ^2.5.3
@@ -39,3 +40,4 @@ flutter:
     - assets/icons/
     - assets/brand/
     - assets/symbols/
+    - assets/rive/
