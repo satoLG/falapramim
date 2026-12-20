@@ -2,6 +2,9 @@
 
 Usa a camada da mão da abertura (web/icons/splash-hand.png) como máscara.
 Saída: tool/icone/hand.json com os caminhos SVG em coordenadas 0..1024.
+
+Já rodado: as camadas antigas (splash-*.png) saíram do projeto e estão no
+histórico do git. Hoje a fonte da mão é o hand.json.
 """
 import json
 import numpy as np
