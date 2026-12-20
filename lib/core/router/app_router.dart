@@ -7,6 +7,7 @@ import '../../features/auth/data/auth_repository.dart';
 import '../../features/auth/presentation/sign_in_page.dart';
 import '../../features/boards/presentation/board_page.dart';
 import '../../features/boards/presentation/boards_page.dart';
+import '../ui/mascot_preview_page.dart';
 
 GoRouter createRouter(AuthRepository auth) {
   final refresh = _StreamListenable(auth.userChanges);
@@ -16,6 +17,7 @@ GoRouter createRouter(AuthRepository auth) {
     refreshListenable: refresh,
     redirect: (context, state) {
       final signedIn = auth.userId != null;
+      if (state.matchedLocation == '/mascote') return null;
       final atLogin = state.matchedLocation == '/entrar';
       if (!signedIn) return atLogin ? null : '/entrar';
       if (atLogin) return '/';
@@ -23,6 +25,7 @@ GoRouter createRouter(AuthRepository auth) {
     },
     routes: [
       GoRoute(path: '/entrar', builder: (_, _) => const SignInPage()),
+      GoRoute(path: '/mascote', builder: (_, _) => const MascotPreviewPage()),
       GoRoute(
         path: '/',
         builder: (_, _) => const BoardsPage(),
