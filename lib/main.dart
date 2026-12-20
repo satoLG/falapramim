@@ -10,6 +10,7 @@ import 'app.dart';
 import 'core/app_services.dart';
 import 'core/providers.dart';
 import 'core/theme/theme_mode.dart';
+import 'core/ui/startup_error_app.dart';
 import 'features/speech/voice_settings_controller.dart';
 
 Future<void> main() async {
@@ -20,7 +21,15 @@ Future<void> main() async {
     debugPrint('[${r.loggerName}] ${r.level.name}: ${r.message}');
   });
 
-  final services = await AppServices.init();
+  final AppServices services;
+  try {
+    services = await AppServices.init();
+  } catch (e, stack) {
+    // Sem isso, um erro na abertura deixa só uma tela vazia.
+    Logger('main').severe('Falha ao abrir', e, stack);
+    runApp(StartupErrorApp(error: e));
+    return;
+  }
   final preferences = await SharedPreferences.getInstance();
   // Voz salva neste aparelho (ou a melhor em pt-BR); sem esperar a lista
   // de vozes para não atrasar a abertura.

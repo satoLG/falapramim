@@ -28,4 +28,10 @@ void main() {
     expect(clean('https://x.io/app/#/entrar'), isNull);
     expect(clean('https://x.io/app/?v=2'), isNull);
   });
+
+  test('lê o código de login do endereço', () {
+    expect(loginCodeFrom(Uri.parse('https://x.io/app/?code=abc')), 'abc');
+    expect(loginCodeFrom(Uri.parse('https://x.io/app/?code=')), isNull);
+    expect(loginCodeFrom(Uri.parse('https://x.io/app/#/entrar')), isNull);
+  });
 }

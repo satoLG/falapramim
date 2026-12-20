@@ -1,0 +1,56 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../theme/app_theme.dart';
+import '../web/auth_url.dart';
+
+/// Tela mostrada quando o app não conseguiu abrir, no lugar de uma tela
+/// vazia. Mostra o erro (ajuda a descobrir o problema) e deixa tentar de
+/// novo.
+class StartupErrorApp extends StatelessWidget {
+  const StartupErrorApp({super.key, required this.error});
+
+  final Object error;
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Fala pra mim',
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.light(),
+      darkTheme: AppTheme.dark(),
+      home: Scaffold(
+        body: SafeArea(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Não deu para abrir o app.',
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 12),
+                  SelectableText(
+                    '$error',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 13),
+                  ),
+                  const SizedBox(height: 24),
+                  FilledButton(
+                    onPressed: reloadWithoutAuthParams,
+                    child: const Text('Tentar de novo'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -12,3 +12,9 @@ void clearAuthParams(Set<String> keys) {
     clean.toString(),
   );
 }
+
+void reloadClean(Set<String> keys) {
+  final current = Uri.parse(web.window.location.href);
+  final clean = withoutAuthParams(current, keys) ?? current;
+  web.window.location.replace(clean.toString());
+}

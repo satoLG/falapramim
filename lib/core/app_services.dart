@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+import 'package:logging/logging.dart';
 import 'package:powersync/powersync.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -14,6 +16,8 @@ import '../features/sync/sync_controller.dart';
 import 'config/env.dart';
 import 'db/database.dart';
 import 'web/auth_url.dart';
+
+final _log = Logger('AppServices');
 
 /// Tudo o que o app precisa, montado uma vez na inicialização.
 final class AppServices {
@@ -42,14 +46,29 @@ final class AppServices {
 
     SupabaseClient? supabase;
     if (withBackend) {
+      // O retorno do login (OAuth) fica por conta do app, não da biblioteca:
+      // no Safari do iPhone a troca automática do código travava a abertura
+      // (tela preta, com o ?code= ainda no endereço). O código sai do
+      // endereço antes de tudo, para recarregar nunca reusar um código gasto,
+      // e a troca tem limite de tempo: no pior caso o app abre na tela de
+      // entrar.
+      final loginCode = kIsWeb ? loginCodeFrom(Uri.base) : null;
+      clearAuthParamsFromUrl();
       await Supabase.initialize(
         url: Env.supabaseUrl,
         publishableKey: Env.supabasePublishableKey,
+        authOptions: FlutterAuthClientOptions(detectSessionInUri: !kIsWeb),
       );
       supabase = Supabase.instance.client;
-      // O Supabase já trocou o código do login (se havia) pela sessão; o
-      // código no endereço agora só atrapalha ao reabrir a aba.
-      clearAuthParamsFromUrl();
+      if (loginCode != null) {
+        try {
+          await supabase.auth
+              .exchangeCodeForSession(loginCode)
+              .timeout(const Duration(seconds: 15));
+        } catch (e) {
+          _log.warning('Login não concluído: $e');
+        }
+      }
     }
 
     final db = await openDatabase(withBackend: withBackend);

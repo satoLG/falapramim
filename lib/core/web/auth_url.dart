@@ -15,6 +15,16 @@ const authUrlParameters = {
 /// usar de novo um código de login já gasto. Fora do web, não faz nada.
 void clearAuthParamsFromUrl() => clearAuthParams(authUrlParameters);
 
+/// Código de login (OAuth PKCE) que voltou no endereço, se houver.
+String? loginCodeFrom(Uri uri) {
+  final code = uri.queryParameters['code'];
+  return code == null || code.isEmpty ? null : code;
+}
+
+/// Recarrega o app no endereço sem os parâmetros de login. Fora do web,
+/// não faz nada.
+void reloadWithoutAuthParams() => reloadClean(authUrlParameters);
+
 /// Endereço sem os parâmetros de login (query e fragmento), ou `null` se
 /// não havia nenhum.
 Uri? withoutAuthParams(Uri uri, Set<String> keys) {
