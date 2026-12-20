@@ -43,7 +43,10 @@ final class SyncController {
     try {
       if (previous != null) {
         await _media.stop();
-        if (_supabase != null) await _db.disconnectAndClear();
+        if (_supabase != null) {
+          await _db.disconnectAndClear();
+          await _media.clearLocal();
+        }
       }
       if (userId == null) return;
 

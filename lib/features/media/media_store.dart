@@ -57,6 +57,10 @@ final class MediaStore {
 
   Future<void> stop() => _queue.stopSyncing();
 
+  /// Apaga as cópias locais (ao sair da conta, para não ficarem para quem
+  /// entrar depois no mesmo aparelho).
+  Future<void> clearLocal() => _local.clear();
+
   /// Salva o arquivo localmente, chama [link] na mesma transação para
   /// apontar o card para ele e põe o envio na fila.
   Future<String> save(

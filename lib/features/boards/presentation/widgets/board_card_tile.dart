@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -201,8 +203,23 @@ class CardImage extends ConsumerWidget {
     final bytes = ref.watch(mediaBytesProvider(mediaId)).value;
     final radius = fit == BoxFit.cover ? 0.0 : 14.0;
     if (bytes == null) return ImagePlaceholder(borderRadius: radius);
+    // Decodifica no tamanho em que aparece, não no da foto original: menos
+    // trabalho e memória, e a grade abre sem engasgar.
+    return LayoutBuilder(
+      builder: (context, box) {
+        final dpr = MediaQuery.devicePixelRatioOf(context);
+        final width = box.maxWidth.isFinite
+            ? (box.maxWidth * dpr).round().clamp(64, 1280)
+            : null;
+        return _image(bytes, width);
+      },
+    );
+  }
+
+  Widget _image(Uint8List bytes, int? cacheWidth) {
     final image = Image.memory(
       bytes,
+      cacheWidth: cacheWidth,
       fit: fit,
       gaplessPlayback: true,
       width: double.infinity,

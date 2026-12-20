@@ -97,8 +97,11 @@ class _BoardPageState extends ConsumerState<BoardPage> {
               rows: board?.gridRows ?? Board.defaultRows,
               alignX: board?.alignX ?? GridAlign.center,
               alignY: board?.alignY ?? GridAlign.center,
-              itemBuilder: (context, card) => BoardCardTile(
+              // Cada card repinta sozinho (ondas de som, carregando
+              // imagem), sem redesenhar a grade inteira.
+              itemBuilder: (context, card) => RepaintBoundary(
                 key: ValueKey(card.id),
+                child: BoardCardTile(
                 card: card,
                 editing: _editing,
                 speaking: !_editing && speaking == card.id,
@@ -109,6 +112,7 @@ class _BoardPageState extends ConsumerState<BoardPage> {
                         card: card,
                       )
                     : speech.sayCard(card),
+                ),
               ),
             ),
           );
