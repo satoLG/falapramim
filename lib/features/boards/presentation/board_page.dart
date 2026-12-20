@@ -1,13 +1,16 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/config/env.dart';
 import '../../../core/providers.dart';
 import '../../../core/ui/app_icon.dart';
+import '../../../core/ui/motion.dart';
 import '../domain/board.dart';
 import 'widgets/board_card_tile.dart';
 import 'widgets/board_grid.dart';
 import 'widgets/board_layout_sheet.dart';
 import 'widgets/card_editor_sheet.dart';
+import 'widgets/sync_indicator.dart';
 
 /// A prancha em uso: tocar num card fala a palavra.
 /// O lápis liga o modo de edição, onde tocar abre o card para editar.
@@ -51,6 +54,7 @@ class _BoardPageState extends ConsumerState<BoardPage> {
             : null,
         title: Text(board?.name ?? ''),
         actions: [
+          if (Env.hasBackend && !_editing) const SyncIndicator(),
           if (_editing && board != null)
             IconButton(
               tooltip: 'Grade',
@@ -80,23 +84,32 @@ class _BoardPageState extends ConsumerState<BoardPage> {
             )
           : null,
       body: cards.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const _GridSkeleton(),
         error: (e, _) => Center(child: Text('$e')),
         data: (list) {
           if (list.isEmpty) return _FirstCard(onPressed: _newCard);
-          return BoardGrid(
-            cards: list,
-            columns: board?.gridColumns ?? Board.defaultColumns,
-            rows: board?.gridRows ?? Board.defaultRows,
-            alignX: board?.alignX ?? GridAlign.center,
-            alignY: board?.alignY ?? GridAlign.center,
-            itemBuilder: (context, card) => BoardCardTile(
-              key: ValueKey(card.id),
-              card: card,
-              editing: _editing,
-              onTap: () => _editing
-                  ? showCardEditor(context, boardId: widget.boardId, card: card)
-                  : ref.read(speechProvider).sayCard(card),
+          final speech = ref.watch(speechProvider);
+          return ValueListenableBuilder<String?>(
+            valueListenable: speech.speaking,
+            builder: (context, speaking, _) => BoardGrid(
+              cards: list,
+              columns: board?.gridColumns ?? Board.defaultColumns,
+              rows: board?.gridRows ?? Board.defaultRows,
+              alignX: board?.alignX ?? GridAlign.center,
+              alignY: board?.alignY ?? GridAlign.center,
+              itemBuilder: (context, card) => BoardCardTile(
+                key: ValueKey(card.id),
+                card: card,
+                editing: _editing,
+                speaking: !_editing && speaking == card.id,
+                onTap: () => _editing
+                    ? showCardEditor(
+                        context,
+                        boardId: widget.boardId,
+                        card: card,
+                      )
+                    : speech.sayCard(card),
+              ),
             ),
           );
         },
@@ -163,6 +176,29 @@ class _FirstCard extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Cards ainda carregando: blocos com brilho no lugar deles.
+class _GridSkeleton extends StatelessWidget {
+  const _GridSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.all(12),
+      child: GridView.count(
+        crossAxisCount: Board.defaultColumns,
+        mainAxisSpacing: 12,
+        crossAxisSpacing: 12,
+        childAspectRatio: 0.85,
+        physics: const NeverScrollableScrollPhysics(),
+        children: const [
+          for (var i = 0; i < Board.defaultColumns * Board.defaultRows; i++)
+            SkeletonBox(),
+        ],
       ),
     );
   }

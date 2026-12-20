@@ -1,15 +1,19 @@
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
+
 import '../boards/domain/board_card.dart';
 import 'tts_engine.dart';
 
 /// Toca um áudio gravado.
 abstract interface class RecordedAudioPlayer {
-  /// Toca o áudio salvo [mediaId]. `false` se ele ainda não está no
-  /// aparelho (ex.: download pendente).
+  /// Toca o áudio salvo [mediaId] e termina quando ele acaba (ou é
+  /// interrompido). `false` se ele ainda não está no aparelho (ex.:
+  /// download pendente).
   Future<bool> play(String mediaId);
 
-  /// Toca um áudio que ainda não foi salvo (prévia no editor).
+  /// Toca um áudio que ainda não foi salvo (prévia no editor); termina
+  /// quando ele acaba.
   Future<void> playBytes(Uint8List bytes);
 
   Future<void> stop();
@@ -24,7 +28,28 @@ final class SpeechService {
   final TtsEngine _engine;
   final RecordedAudioPlayer? _recorded;
 
-  Future<void> sayCard(BoardCard card) async {
+  /// O que está tocando agora: o id do card, [previewKey] para prévias e
+  /// amostras, ou nulo quando nada toca. A tela usa para animar.
+  final ValueNotifier<String?> speaking = ValueNotifier(null);
+
+  /// Valor de [speaking] para o que não é um card (prévia, amostra de voz).
+  static const previewKey = '';
+
+  int _run = 0;
+
+  /// Marca [key] como tocando enquanto [body] roda. Se outra fala começar
+  /// no meio, ela assume a marca.
+  Future<void> _track(String key, Future<void> Function() body) async {
+    final run = ++_run;
+    speaking.value = key;
+    try {
+      await body();
+    } finally {
+      if (_run == run) speaking.value = null;
+    }
+  }
+
+  Future<void> sayCard(BoardCard card) => _track(card.id, () async {
     final audioId = card.audioId;
     final recorded = _recorded;
     if (recorded != null) {
@@ -37,21 +62,22 @@ final class SpeechService {
         if (await recorded.play(id)) return;
       }
     }
-    await say(card.spokenText);
-  }
+    await _say(card.spokenText);
+  });
 
   /// Prévia de um áudio ainda não salvo.
-  Future<void> playBytes(Uint8List bytes) async {
+  Future<void> playBytes(Uint8List bytes) => _track(previewKey, () async {
     await _engine.stop();
     await _recorded?.playBytes(bytes);
-  }
+  });
 
   /// Toca o áudio salvo [mediaId]; sem ele no aparelho, fala [fallback].
-  Future<void> playSaved(String mediaId, {required String fallback}) async {
-    final recorded = _recorded;
-    if (recorded != null && await recorded.play(mediaId)) return;
-    await say(fallback);
-  }
+  Future<void> playSaved(String mediaId, {required String fallback}) =>
+      _track(previewKey, () async {
+        final recorded = _recorded;
+        if (recorded != null && await recorded.play(mediaId)) return;
+        await _say(fallback);
+      });
 
   /// Voz que o app está usando agora (escolhida ou automática).
   TtsVoice? get activeVoice => _activeVoice;
@@ -68,7 +94,10 @@ final class SpeechService {
     _activeVoice = await _engine.configure(settings);
   }
 
-  Future<void> say(String text) async {
+  /// Fala [text] com a voz do aparelho (prévia, amostra de voz).
+  Future<void> say(String text) => _track(previewKey, () => _say(text));
+
+  Future<void> _say(String text) async {
     final trimmed = text.trim();
     if (trimmed.isEmpty) return;
     await _recorded?.stop();

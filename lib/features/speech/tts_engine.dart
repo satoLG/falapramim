@@ -149,6 +149,7 @@ List<TtsVoice> uniqueVoices(Iterable<TtsVoice> voices) {
 /// Uma voz Piper no aparelho (sherpa_onnx) ou áudio gerado no servidor
 /// entram como novas implementações desta interface.
 abstract interface class TtsEngine {
+  /// Fala [text] e termina quando a fala acaba, é interrompida ou falha.
   Future<void> speak(String text);
   Future<void> stop();
 
@@ -159,3 +160,9 @@ abstract interface class TtsEngine {
   /// Devolve a voz que ficou em uso (ou nula, se o aparelho não informou).
   Future<TtsVoice?> configure(VoiceSettings settings);
 }
+
+/// Tempo máximo esperando uma fala acabar. Alguns navegadores não avisam o
+/// fim; sem limite, o app acharia que ainda está falando.
+Duration speechTimeout(String text, double speed) => Duration(
+  milliseconds: (2500 + text.length * 140 / speed.clamp(0.5, 1.5)).round(),
+);

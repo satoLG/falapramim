@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 
@@ -12,6 +14,16 @@ final class SystemTtsEngine implements TtsEngine {
   final FlutterTts _tts = FlutterTts();
   VoiceSettings _settings = const VoiceSettings();
   bool _configured = false;
+  bool _handlers = false;
+
+  /// Termina quando a fala atual acaba.
+  Completer<void>? _done;
+
+  void _finish() {
+    final done = _done;
+    _done = null;
+    if (done != null && !done.isCompleted) done.complete();
+  }
 
   /// Velocidade normal em cada plataforma (as escalas do flutter_tts não
   /// são iguais entre web, iOS e Android).
@@ -57,16 +69,34 @@ final class SystemTtsEngine implements TtsEngine {
     }
     await _tts.setSpeechRate(_normalRate * settings.speed);
     await _tts.awaitSpeakCompletion(false);
+    if (!_handlers) {
+      _handlers = true;
+      // Sem o aviso de cancelamento: parar ou falar de novo já encerra a
+      // fala anterior aqui, e o aviso atrasado encerraria a nova.
+      _tts
+        ..setCompletionHandler(_finish)
+        ..setErrorHandler((_) => _finish());
+    }
     return voice;
   }
 
   @override
   Future<void> speak(String text) async {
     if (!_configured) await configure(_settings);
+    _finish();
     await _tts.stop();
+    final done = Completer<void>();
+    _done = done;
     await _tts.speak(text);
+    await done.future.timeout(
+      speechTimeout(text, _settings.speed),
+      onTimeout: () {},
+    );
   }
 
   @override
-  Future<void> stop() => _tts.stop();
+  Future<void> stop() {
+    _finish();
+    return _tts.stop();
+  }
 }

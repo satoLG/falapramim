@@ -7,7 +7,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/providers.dart';
 import '../../../../core/ui/app_icon.dart';
+import '../../../../core/ui/motion.dart';
 import '../../../audio/card_audio_recorder.dart';
+import '../../../speech/speech_service.dart';
 import '../../domain/board.dart';
 import '../../domain/board_card.dart';
 import 'board_card_tile.dart';
@@ -300,10 +302,15 @@ class _CardEditorSheetState extends ConsumerState<CardEditorSheet> {
           const SizedBox(height: 16),
           Row(
             children: [
-              IconButton(
-                tooltip: 'Ouvir',
-                onPressed: _preview,
-                icon: const AppIcon(AppIcons.volume),
+              ValueListenableBuilder<String?>(
+                valueListenable: ref.watch(speechProvider).speaking,
+                builder: (context, speaking, _) => IconButton(
+                  tooltip: 'Ouvir',
+                  onPressed: _preview,
+                  icon: speaking == SpeechService.previewKey
+                      ? const SoundWaves(size: 22)
+                      : const AppIcon(AppIcons.volume),
+                ),
               ),
               if (!_isNew)
                 IconButton(

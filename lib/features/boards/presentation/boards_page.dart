@@ -6,6 +6,7 @@ import '../../../core/config/env.dart';
 import '../../../core/providers.dart';
 import '../../../core/theme/theme_mode.dart';
 import '../../../core/ui/app_icon.dart';
+import '../../../core/ui/motion.dart';
 import '../../../core/ui/board_symbol.dart';
 import '../../speech/voice_sheet.dart';
 import '../domain/board.dart';
@@ -61,7 +62,18 @@ class BoardsPage extends ConsumerWidget {
         child: const AppIcon(AppIcons.plus),
       ),
       body: boards.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => GridView.builder(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+            maxCrossAxisExtent: 260,
+            mainAxisSpacing: 12,
+            crossAxisSpacing: 12,
+            childAspectRatio: 1.4,
+          ),
+          itemCount: 6,
+          itemBuilder: (_, _) => const SkeletonBox(),
+        ),
         error: (e, _) => Center(child: Text('$e')),
         data: (list) => list.isEmpty
             ? Center(

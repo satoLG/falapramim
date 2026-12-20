@@ -21,6 +21,15 @@ final class WebTtsEngine implements TtsEngine {
   /// fala no meio e o fim (ou ela toda) não sai.
   web.SpeechSynthesisUtterance? _current;
 
+  /// Termina quando a fala atual acaba.
+  Completer<void>? _done;
+
+  void _finish() {
+    final done = _done;
+    _done = null;
+    if (done != null && !done.isCompleted) done.complete();
+  }
+
   static String _id(web.SpeechSynthesisVoice v) =>
       v.voiceURI.isEmpty ? v.name : v.voiceURI;
 
@@ -72,6 +81,7 @@ final class WebTtsEngine implements TtsEngine {
   @override
   Future<void> speak(String text) async {
     if (!_configured) await configure(_settings);
+    _finish();
     if (_synth.speaking || _synth.pending) {
       _synth.cancel();
       // O Safari precisa de um respiro entre cancelar e falar de novo.
@@ -82,16 +92,27 @@ final class WebTtsEngine implements TtsEngine {
       ..rate = _settings.speed;
     final voice = _voice;
     if (voice != null) utterance.voice = voice;
-    utterance.onend = ((web.Event _) {
+    final done = Completer<void>();
+    _done = done;
+    void end() {
       if (identical(_current, utterance)) _current = null;
-    }).toJS;
+      if (identical(_done, done)) _finish();
+    }
+
+    utterance.onend = ((web.Event _) => end()).toJS;
+    utterance.onerror = ((web.Event _) => end()).toJS;
     _current = utterance;
     _synth.resume();
     _synth.speak(utterance);
+    await done.future.timeout(
+      speechTimeout(text, _settings.speed),
+      onTimeout: () {},
+    );
   }
 
   @override
   Future<void> stop() async {
+    _finish();
     if (_synth.speaking || _synth.pending) _synth.cancel();
   }
 }

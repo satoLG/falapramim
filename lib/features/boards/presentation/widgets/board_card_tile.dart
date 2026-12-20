@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/providers.dart';
 import '../../../../core/ui/app_icon.dart';
+import '../../../../core/ui/motion.dart';
 import '../../domain/board_card.dart';
 
 /// Um card da prancha.
@@ -19,11 +20,15 @@ class BoardCardTile extends StatelessWidget {
     required this.card,
     required this.onTap,
     this.editing = false,
+    this.speaking = false,
   });
 
   final BoardCard card;
   final VoidCallback onTap;
   final bool editing;
+
+  /// A fala deste card está tocando: borda destacada e ondas de som.
+  final bool speaking;
 
   /// Fração da altura do card reservada para a palavra.
   static const labelFraction = 0.22;
@@ -61,7 +66,9 @@ class BoardCardTile extends StatelessWidget {
         color: background,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
-          side: editing
+          side: speaking
+              ? BorderSide(color: scheme.primary, width: 3)
+              : editing
               ? BorderSide(color: scheme.outline, width: 2)
               : BorderSide.none,
         ),
@@ -120,6 +127,20 @@ class BoardCardTile extends StatelessWidget {
                       right: 8,
                       child: _EditBadge(scheme: scheme),
                     ),
+                  Positioned(
+                    top: 8,
+                    left: 8,
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 200),
+                      transitionBuilder: (child, animation) => ScaleTransition(
+                        scale: animation,
+                        child: child,
+                      ),
+                      child: speaking
+                          ? _SpeakingBadge(scheme: scheme)
+                          : const SizedBox.shrink(),
+                    ),
+                  ),
                 ],
               );
             },
@@ -178,21 +199,24 @@ class CardImage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final bytes = ref.watch(mediaBytesProvider(mediaId)).value;
-    if (bytes == null) {
-      return Center(
-        child: AppIcon(
-          AppIcons.image,
-          size: 32,
-          color: Theme.of(context).colorScheme.outline,
-        ),
-      );
-    }
+    final radius = fit == BoxFit.cover ? 0.0 : 14.0;
+    if (bytes == null) return ImagePlaceholder(borderRadius: radius);
     final image = Image.memory(
       bytes,
       fit: fit,
       gaplessPlayback: true,
       width: double.infinity,
       height: double.infinity,
+      // A imagem aparece suavemente quando termina de decodificar.
+      frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+        if (wasSynchronouslyLoaded) return child;
+        return AnimatedOpacity(
+          opacity: frame == null ? 0 : 1,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
+          child: child,
+        );
+      },
     );
     if (fit == BoxFit.cover) return image;
     return ClipRRect(borderRadius: BorderRadius.circular(14), child: image);
@@ -243,6 +267,23 @@ class _EditBadge extends StatelessWidget {
       ),
       alignment: Alignment.center,
       child: AppIcon(AppIcons.pencil, size: 16, color: scheme.onSurface),
+    );
+  }
+}
+
+class _SpeakingBadge extends StatelessWidget {
+  const _SpeakingBadge({required this.scheme});
+
+  final ColorScheme scheme;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 36,
+      height: 36,
+      decoration: BoxDecoration(color: scheme.primary, shape: BoxShape.circle),
+      alignment: Alignment.center,
+      child: SoundWaves(size: 18, color: scheme.onPrimary),
     );
   }
 }

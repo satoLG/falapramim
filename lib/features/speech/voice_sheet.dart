@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/providers.dart';
 import '../../core/ui/app_icon.dart';
+import '../../core/ui/motion.dart';
 import 'tts_engine.dart';
 import 'voice_settings_controller.dart';
 
@@ -32,6 +33,9 @@ class _VoiceSheetState extends ConsumerState<_VoiceSheet> {
   bool _showAll = false;
   bool _sampleFailed = false;
 
+  /// Voz neural cuja amostra está baixando ou tocando.
+  String? _playing;
+
   @override
   void initState() {
     super.initState();
@@ -50,8 +54,14 @@ class _VoiceSheetState extends ConsumerState<_VoiceSheet> {
     if (neural == null) return;
     final changed = ref.read(voiceSettingsProvider).neuralVoice != voice;
     await ref.read(voiceSettingsProvider.notifier).setNeuralVoice(voice);
+    setState(() => _playing = voice);
     final ok = await neural.preview(voice, _sample);
-    if (mounted) setState(() => _sampleFailed = !ok);
+    if (mounted) {
+      setState(() {
+        _sampleFailed = !ok;
+        if (_playing == voice) _playing = null;
+      });
+    }
     if (changed) unawaited(neural.backfill(allVoices: true));
   }
 
@@ -120,6 +130,9 @@ class _VoiceSheetState extends ConsumerState<_VoiceSheet> {
                   children: [
                     for (final entry in neuralVoices.entries)
                       ChoiceChip(
+                        avatar: _playing == entry.key
+                            ? const SoundWaves(size: 16)
+                            : null,
                         label: Text(entry.value),
                         selected: settings.neuralVoice == entry.key,
                         onSelected: (_) => _chooseNeural(entry.key),
