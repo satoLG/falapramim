@@ -20,9 +20,15 @@ shapes+=[{"id":"cheekL","type":"ellipse","parent":"face","x":-40,"y":10,"width":
          {"id":"mouthOpen","type":"ellipse","parent":"face","x":0,"y":16,"width":16,"height":13,"fill":{"color":INK},"opacity":0}]
 smile=inline(frag('smile'),'', 'face', -20,-10+14)
 shapes+=smile
-for g in ('n1','n2'): shapes+=inline(frag('note'), g+'_', g, -12,-24)
+MID='#808080'
+def recolor(sh):
+    for x in sh:
+        if 'stroke' in x: x['stroke']['color']=MID
+        if 'fill' in x: x['fill']['color']=MID
+    return sh
+for g in ('n1','n2'): shapes+=recolor(inline(frag('note'), g+'_', g, -12,-24))
 for i in range(3):
-    shapes.append({"id":f"dot{i}","type":"ellipse","parent":"dots","x":i*12,"y":0,"width":9,"height":9,"fill":{"color":INK},"opacity":0})
+    shapes.append({"id":f"dot{i}","type":"ellipse","parent":"dots","x":i*12,"y":0,"width":9,"height":9,"fill":{"color":"#808080"},"opacity":0})
 smile_ids=[s['id'] for s in smile]
 def k(*pairs): return [{"frame":f,"value":v,**({"easing":e} if e else {})} for f,v,e in pairs]
 def const(target,prop,val,end): return {"target":target,"property":prop,"keyframes":k((0,val,None),(end,val,'linear'))}
