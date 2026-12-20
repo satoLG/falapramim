@@ -63,6 +63,11 @@
       transition: opacity 250ms ease;
     }
     #loading.done { opacity: 0; pointer-events: none; }
+    /* Botão do Google: o quadro dele é claro; sem isto, no tema escuro o
+       navegador pinta um fundo branco atrás do botão. */
+    flt-platform-view iframe[src^="https://accounts.google.com/"] {
+      color-scheme: light;
+    }
     #loading img { width: 112px; height: 112px; border-radius: 26px; }
     @property --arc-start { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
     @property --arc-end { syntax: "<angle>"; inherits: false; initial-value: 0deg; }

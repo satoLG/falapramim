@@ -74,11 +74,25 @@ final class SupabaseAuthRepository implements AuthRepository {
     if (!_googleReady) {
       await google.initialize(clientId: _orNull(Env.googleWebClientId));
       _googleReady = true;
-      google.authenticationEvents.listen(_onWebEvent, onError: _errors.add);
+      google.authenticationEvents.listen(_onWebEvent, onError: _onWebError);
     }
     if (_client.auth.currentSession == null) {
       google.attemptLightweightAuthentication()?.ignore();
     }
+  }
+
+  /// Fechar a janela do Google, ou o Google não oferecer entrada sem
+  /// toque, não é erro para mostrar.
+  void _onWebError(Object error) {
+    if (error is GoogleSignInException &&
+        const {
+          GoogleSignInExceptionCode.canceled,
+          GoogleSignInExceptionCode.interrupted,
+          GoogleSignInExceptionCode.uiUnavailable,
+        }.contains(error.code)) {
+      return;
+    }
+    _errors.add(error);
   }
 
   Future<void> _onWebEvent(GoogleSignInAuthenticationEvent event) async {
