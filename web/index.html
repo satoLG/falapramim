@@ -102,28 +102,31 @@
       background-image: url("icons/splash-note.png");
       transform-origin: 69% 49%;
     }
+    /* A animação só começa (.play) quando as quatro camadas já carregaram;
+       antes disso o logo fica invisível, para nunca aparecer pela metade. */
     @media (prefers-reduced-motion: no-preference) {
-      .logo { animation: logo-in 0.5s ease-out both; }
-      .logo-hand {
+      .logo:not(.play) { opacity: 0; }
+      .logo.play { animation: logo-in 0.5s ease-out both; }
+      .logo.play .logo-hand {
         animation:
           hand-in 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.4s both,
           hand-tap 0.35s ease-in-out 1.3s forwards,
           hand-loop 1.6s ease-in-out 4.2s infinite;
       }
-      .logo-bubble {
+      .logo.play .logo-bubble {
         animation:
           bubble-in 0.6s cubic-bezier(0.34, 1.4, 0.64, 1) 1.5s both,
           bubble-sway 1.4s ease-in-out 2.8s both,
           bubble-sway 1.6s ease-in-out 4.2s infinite;
       }
-      .logo-note {
+      .logo.play .logo-note {
         animation:
           note-in 0.6s cubic-bezier(0.34, 1.6, 0.64, 1) 2.2s both,
           note-hop 1.4s ease-in-out 2.8s both,
           note-hop 1.6s ease-in-out 4.2s infinite;
       }
       #loading > span { animation: rise 0.6s ease-out 0.5s both; }
-      .loading-late { opacity: 0; animation: appear 0.4s ease 5s forwards; }
+      .loading-late { opacity: 0; animation: appear 0.4s ease 6s forwards; }
     }
     @keyframes logo-in { from { opacity: 0; translate: 0 8px; } }
     @keyframes hand-in {
@@ -243,21 +246,38 @@
     </div>
   </div>
   <script>
-    // A abertura sempre mostra a animação do logo inteira (4,2 s) antes de
-    // abrir o app; se o app demorar mais, ela continua até ele ficar pronto.
+    // A abertura some só quando as duas coisas acontecem: a animação do logo
+    // termina de verdade (fim do primeiro pulo da nota, perto de 4,2 s depois
+    // de começar) e o app desenha a primeira tela. A animação só começa
+    // depois que as camadas do logo carregaram, então nunca é cortada.
     (() => {
-      const start = performance.now();
+      const loading = document.getElementById('loading');
+      const logo = loading.querySelector('.logo');
       const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const minimum = reduce ? 0 : 4200;
-      window.addEventListener('flutter-first-frame', () => {
-        const wait = Math.max(0, minimum - (performance.now() - start));
-        setTimeout(() => {
-          const loading = document.getElementById('loading');
-          loading.classList.add('done');
-          loading.addEventListener('transitionend', () => loading.remove(), { once: true });
-          setTimeout(() => loading.remove(), 500);
-        }, wait);
-      }, { once: true });
+      const layers = ['base', 'hand', 'bubble', 'note'].map((name) => {
+        const img = new Image();
+        img.src = `icons/splash-${name}.png`;
+        return img.decode().catch(() => {});
+      });
+      const appReady = new Promise((resolve) =>
+        window.addEventListener('flutter-first-frame', resolve, { once: true }));
+      const introDone = reduce ? Promise.resolve() : new Promise((resolve) => {
+        logo.addEventListener('animationend', (event) => {
+          if (event.animationName === 'note-hop') resolve();
+        });
+        // Se as camadas travarem no caminho, a abertura não fica presa.
+        setTimeout(resolve, 10000);
+        Promise.all(layers).then(() => {
+          logo.classList.add('play');
+          // Segurança: se o navegador não avisar o fim da animação.
+          setTimeout(resolve, 6000);
+        });
+      });
+      Promise.all([introDone, appReady]).then(() => {
+        loading.classList.add('done');
+        loading.addEventListener('transitionend', () => loading.remove(), { once: true });
+        setTimeout(() => loading.remove(), 600);
+      });
     })();
   </script>
   <script src="flutter_bootstrap.js" async></script>

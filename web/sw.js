@@ -1,12 +1,11 @@
 // Service worker do PWA: guarda os arquivos do app para abrir offline.
 // Os dados (pranchas e cards) ficam no SQLite do PowerSync, não aqui.
 //
-// - Navegação: rede primeiro, cópia salva se estiver offline.
-// - Demais arquivos do próprio site: responde com a cópia salva e
-//   atualiza em segundo plano.
+// - Arquivos do próprio site: rede primeiro, conferindo com o servidor;
+//   a cópia salva só entra sem internet.
 // - Supabase, PowerSync e outros domínios passam direto.
 
-const CACHE = 'pranchas-shell-v2';
+const CACHE = 'pranchas-shell-v3';
 
 const CORE = [
   './',
@@ -61,29 +60,25 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  if (request.mode === 'navigate') {
-    event.respondWith(
-      fetch(request)
-        .then((response) => {
-          const copy = response.clone();
-          caches.open(CACHE).then((c) => c.put('index.html', copy));
-          return response;
-        })
-        .catch(() => caches.match('index.html')),
-    );
-    return;
-  }
-
+  // Rede primeiro, sempre conferindo com o servidor (sem o cache do
+  // navegador): uma versão nova aparece já na próxima abertura. Sem
+  // internet, usa a cópia salva.
   event.respondWith(
-    caches.open(CACHE).then(async (cache) => {
-      const cached = await cache.match(request);
-      const network = fetch(request)
-        .then((response) => {
-          if (response.ok) cache.put(request, response.clone());
-          return response;
-        })
-        .catch(() => cached);
-      return cached || network;
-    }),
+    (async () => {
+      const cache = await caches.open(CACHE);
+      const key = request.mode === 'navigate' ? 'index.html' : request;
+      try {
+        const response = await fetch(request.url, {
+          cache: 'no-cache',
+          credentials: 'same-origin',
+        });
+        if (response.ok) cache.put(key, response.clone());
+        return response;
+      } catch (error) {
+        const cached = await cache.match(key);
+        if (cached) return cached;
+        throw error;
+      }
+    })(),
   );
 });
