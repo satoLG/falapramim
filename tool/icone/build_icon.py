@@ -1,5 +1,7 @@
 """Gera o ícone novo do Fala pra mim: mão + linha + balãozinho.
 
+A mão vem de tool/icone/hand.py (rode antes).
+
 Saídas:
 - web/icons/logo.svg            ícone estático (cantos arredondados)
 - web/icons/logo-animado.svg    mesma arte com animação CSS; termina
@@ -26,7 +28,7 @@ def art(rounded: bool) -> str:
     bg = (f'<rect width="1024" height="1024" rx="230" fill="{BG}"/>' if rounded
           else f'<rect width="1024" height="1024" fill="{BG}"/>')
     return f'''{bg}
-<g id="hand"><path d="{d['handFill']}" fill="#fff" fill-rule="evenodd"/><path d="{d['handInk']}" fill="{INK}" fill-rule="evenodd"/></g>
+<g id="hand"><path d="{d['fill']}" fill="#fff"/><g fill="none" stroke="{INK}" stroke-width="{d['stroke']}" stroke-linecap="round" stroke-linejoin="round">{''.join(f'<path d="{x}"/>' for x in d['lines'])}<path d="{d['sparks']}"/></g></g>
 <rect id="line" x="{lx0}" y="{ly0}" width="{lx1 - lx0 + 1}" height="{ly1 - ly0 + 1}" rx="13" fill="{INK}"/>
 <g transform="translate({MX:.1f} {MY:.1f}) scale({S})">
  <g id="bub">
