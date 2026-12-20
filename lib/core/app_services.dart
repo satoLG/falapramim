@@ -77,7 +77,7 @@ final class AppServices {
     enterBootStage('banco local');
     final db = await openDatabase(withBackend: withBackend);
     final AuthRepository auth = supabase != null
-        ? SupabaseAuthRepository(supabase)
+        ? SupabaseAuthRepository(supabase, beforeRedirect: db.close)
         : LocalAuthRepository();
 
     enterBootStage('arquivos');

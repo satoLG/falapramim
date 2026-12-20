@@ -21,9 +21,17 @@ abstract interface class AuthRepository {
 /// ao Supabase. No web usa o redirecionamento OAuth do próprio Supabase,
 /// porque o google_sign_in não abre o login a partir de um botão do app ali.
 final class SupabaseAuthRepository implements AuthRepository {
-  SupabaseAuthRepository(this._client);
+  SupabaseAuthRepository(
+    this._client, {
+    Future<void> Function()? beforeRedirect,
+  }) : _beforeRedirect = beforeRedirect;
 
   final SupabaseClient _client;
+
+  /// Chamado antes de sair da página para o login do Google (web). O Safari
+  /// guarda a página antiga congelada no histórico; se ela ainda segura o
+  /// banco local, a página que volta do login espera por ele para sempre.
+  final Future<void> Function()? _beforeRedirect;
   bool _googleReady = false;
 
   static const _scopes = ['email', 'profile'];
@@ -53,6 +61,7 @@ final class SupabaseAuthRepository implements AuthRepository {
   @override
   Future<void> signInWithGoogle() async {
     if (kIsWeb) {
+      await _beforeRedirect?.call();
       await _client.auth.signInWithOAuth(
         OAuthProvider.google,
         // Volta para a pasta do app (ex.: GitHub Pages em /falapramim/),

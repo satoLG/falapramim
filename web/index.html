@@ -56,6 +56,14 @@
     For more details:
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
+  <script>
+    // O app fecha o banco local antes de ir para o login do Google. Se o
+    // navegador devolver a página congelada (voltar no histórico), ela não
+    // tem mais banco: recarrega.
+    window.addEventListener('pageshow', (event) => {
+      if (event.persisted) location.reload();
+    });
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

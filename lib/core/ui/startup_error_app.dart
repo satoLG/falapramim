@@ -40,6 +40,13 @@ class StartupErrorApp extends StatelessWidget {
                     textAlign: TextAlign.center,
                     style: const TextStyle(fontSize: 13),
                   ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Se continuar, feche esta aba (e outras com o app) e '
+                    'abra o app de novo.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 13),
+                  ),
                   const SizedBox(height: 24),
                   FilledButton(
                     onPressed: reloadWithoutAuthParams,
