@@ -6,7 +6,7 @@
 //   atualiza em segundo plano.
 // - Supabase, PowerSync e outros domínios passam direto.
 
-const CACHE = 'pranchas-shell-v1';
+const CACHE = 'pranchas-shell-v2';
 
 const CORE = [
   './',
@@ -27,6 +27,10 @@ const CORE = [
   'assets/fonts/MaterialIcons-Regular.otf',
   'icons/Icon-192.png',
   'icons/Icon-512.png',
+  'icons/splash-base.png',
+  'icons/splash-hand.png',
+  'icons/splash-bubble.png',
+  'icons/splash-note.png',
 ];
 
 self.addEventListener('install', (event) => {

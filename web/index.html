@@ -46,6 +46,10 @@
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F9F9F9">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#131313">
   <link rel="manifest" href="manifest.json">
+  <link rel="preload" as="image" href="icons/splash-base.png">
+  <link rel="preload" as="image" href="icons/splash-hand.png">
+  <link rel="preload" as="image" href="icons/splash-bubble.png">
+  <link rel="preload" as="image" href="icons/splash-note.png">
   <style>
     /* Tela de carregamento: aparece até o app desenhar a primeira tela. */
     html, body { margin: 0; height: 100%; }
@@ -68,50 +72,58 @@
     flt-platform-view iframe[src^="https://accounts.google.com/"] {
       color-scheme: light;
     }
-    /* Logo da abertura: a mão toca a linha e o balão de fala aparece.
-       A mão e o balão são recortes do próprio ícone, animados por cima de
-       uma cópia em que eles estão cobertos. */
-    .logo {
-      position: relative;
-      width: 128px;
-      height: 128px;
-    }
-    .logo > * { position: absolute; }
-    .logo-base, .logo-hand, .logo-bubble {
-      inset: 0;
-      background: url("icons/Icon-512.png") center / 100% 100% no-repeat;
-    }
-    .logo-cover { background: #F4F4F2; }
-    .logo-cover.hand { left: 13%; top: 24%; width: 34.5%; height: 46%; }
-    .logo-cover.bubble { left: 55%; top: 38%; width: 31%; height: 24%; }
-    .logo-hand { clip-path: inset(25% 52.4% 31% 13.5%); }
-    .logo-bubble {
-      clip-path: inset(38% 14% 38% 55%);
-      transform-origin: 58% 60%;
-    }
-    /* Linha do tempo (2,8 s, sempre inteira antes de abrir o app):
+    /* Logo da abertura, em camadas tiradas do ícone (icons/splash-*.png):
+       a base (fundo e linha), a mão, o balão e a nota (dentro do balão,
+       para balançarem juntos).
+
+       Linha do tempo (4,2 s, sempre inteira antes de abrir o app):
        0,0 s  o quadro aparece, sem mudar de tamanho
        0,4 s  a mão entra deslizando
        1,3 s  a mão toca a linha
-       1,5 s  o balão cresce, com um leve passo além
-       2,1 s  o balão balança, como quem fala
-       Se o app ainda não carregou, a mão segue tocando e o balão falando. */
+       1,5 s  o balão cresce
+       2,2 s  a nota de música salta para dentro do balão
+       2,8 s  a nota pula duas vezes e o balão balança, até 4,2 s
+       Se o app ainda não carregou, a mão segue tocando e a nota pulando. */
+    .logo { position: relative; width: 128px; height: 128px; }
+    .logo > div, .logo-note {
+      position: absolute;
+      inset: 0;
+      background-position: center;
+      background-size: 100% 100%;
+      background-repeat: no-repeat;
+    }
+    .logo-base { background-image: url("icons/splash-base.png"); }
+    .logo-hand { background-image: url("icons/splash-hand.png"); }
+    .logo-bubble {
+      background-image: url("icons/splash-bubble.png");
+      transform-origin: 58.6% 59.6%;
+    }
+    .logo-note {
+      background-image: url("icons/splash-note.png");
+      transform-origin: 69% 49%;
+    }
     @media (prefers-reduced-motion: no-preference) {
       .logo { animation: logo-in 0.5s ease-out both; }
       .logo-hand {
         animation:
           hand-in 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.4s both,
           hand-tap 0.35s ease-in-out 1.3s forwards,
-          hand-loop 1.4s ease-in-out 2.8s infinite;
+          hand-loop 1.6s ease-in-out 4.2s infinite;
       }
       .logo-bubble {
         animation:
           bubble-in 0.6s cubic-bezier(0.34, 1.4, 0.64, 1) 1.5s both,
-          bubble-talk 0.7s ease-in-out 2.1s both,
-          bubble-talk 1.4s ease-in-out 2.9s infinite;
+          bubble-sway 1.4s ease-in-out 2.8s both,
+          bubble-sway 1.6s ease-in-out 4.2s infinite;
+      }
+      .logo-note {
+        animation:
+          note-in 0.6s cubic-bezier(0.34, 1.6, 0.64, 1) 2.2s both,
+          note-hop 1.4s ease-in-out 2.8s both,
+          note-hop 1.6s ease-in-out 4.2s infinite;
       }
       #loading > span { animation: rise 0.6s ease-out 0.5s both; }
-      .loading-late { opacity: 0; animation: appear 0.4s ease 3.4s forwards; }
+      .loading-late { opacity: 0; animation: appear 0.4s ease 5s forwards; }
     }
     @keyframes logo-in { from { opacity: 0; translate: 0 8px; } }
     @keyframes hand-in {
@@ -127,10 +139,19 @@
       15% { translate: 3% 0; }
     }
     @keyframes bubble-in { from { scale: 0; opacity: 0; } 30% { opacity: 1; } }
-    @keyframes bubble-talk {
+    @keyframes bubble-sway {
       0%, 100% { rotate: 0deg; }
-      25% { rotate: -5deg; }
-      75% { rotate: 4deg; }
+      25% { rotate: -4deg; }
+      75% { rotate: 3deg; }
+    }
+    @keyframes note-in {
+      from { scale: 0; rotate: -25deg; opacity: 0; }
+      30% { opacity: 1; }
+    }
+    @keyframes note-hop {
+      0%, 50%, 100% { translate: 0 0; }
+      20% { translate: 0 -5%; }
+      70% { translate: 0 -3%; }
     }
     @keyframes rise { from { translate: 0 10px; opacity: 0; } }
     @keyframes appear { to { opacity: 1; } }
@@ -213,10 +234,8 @@
   <div id="loading">
     <div class="logo" aria-hidden="true">
       <div class="logo-base"></div>
-      <div class="logo-cover hand"></div>
-      <div class="logo-cover bubble"></div>
       <div class="logo-hand"></div>
-      <div class="logo-bubble"></div>
+      <div class="logo-bubble"><div class="logo-note"></div></div>
     </div>
     <span>Fala pra mim</span>
     <div class="loading-late">
@@ -224,12 +243,12 @@
     </div>
   </div>
   <script>
-    // A abertura sempre mostra a animação do logo inteira (2,8 s) antes de
+    // A abertura sempre mostra a animação do logo inteira (4,2 s) antes de
     // abrir o app; se o app demorar mais, ela continua até ele ficar pronto.
     (() => {
       const start = performance.now();
       const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const minimum = reduce ? 0 : 2800;
+      const minimum = reduce ? 0 : 4200;
       window.addEventListener('flutter-first-frame', () => {
         const wait = Math.max(0, minimum - (performance.now() - start));
         setTimeout(() => {
