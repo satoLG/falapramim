@@ -143,6 +143,17 @@ class _SignInPageState extends ConsumerState<SignInPage> {
                     textStyle: const TextStyle(fontSize: 16),
                   ),
                 ),
+              if (guest) ...[
+                const SizedBox(height: 24),
+                TextButton(
+                  onPressed: () => context.go('/'),
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(260, 48),
+                    textStyle: const TextStyle(fontSize: 16),
+                  ),
+                  child: const Text('Agora não'),
+                ),
+              ],
               if (!guest) ...[
                 const SizedBox(height: 24),
                 TextButton(
