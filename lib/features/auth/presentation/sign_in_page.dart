@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/providers.dart';
@@ -51,6 +52,9 @@ class _SignInPageState extends ConsumerState<SignInPage> {
   Future<void> _continueAsGuest() async {
     setState(() => _busy = true);
     await ref.read(authProvider).continueAsGuest();
+    // Sem conta a entrada continua liberada (para ligar o Google depois),
+    // então o redirecionamento não tira daqui sozinho.
+    if (mounted) context.go('/');
   }
 
   Future<void> _signIn() async {
