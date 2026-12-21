@@ -152,6 +152,38 @@ class _VoiceSheetState extends ConsumerState<_VoiceSheet> {
                     ),
                   ),
                 ),
+                // Folga antes da fala neural: menos = som mais imediato;
+                // se o começo da palavra sumir, aumente.
+                Row(
+                  children: [
+                    const Text('Espera antes da fala'),
+                    Expanded(
+                      child: Slider(
+                        value: settings.leadInMs.toDouble(),
+                        max: VoiceSettings.maxLeadInMs.toDouble(),
+                        divisions: VoiceSettings.maxLeadInMs ~/ 25,
+                        label: '${settings.leadInMs} ms',
+                        onChanged: (v) => ref
+                            .read(voiceSettingsProvider.notifier)
+                            .setLeadIn(v.round()),
+                        onChangeEnd: (_) => ref
+                            .read(neuralVoiceProvider)
+                            ?.preview(settings.neuralVoice, _sample),
+                      ),
+                    ),
+                  ],
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    'Menos espera, som mais rápido. Se o começo da palavra '
+                    'sumir, aumente um pouco.',
+                    style: TextStyle(
+                      color: scheme.onSurfaceVariant,
+                      fontSize: 13,
+                    ),
+                  ),
+                ),
               ],
             ],
             const Divider(),

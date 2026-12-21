@@ -42,6 +42,7 @@ final class VoiceSettings {
     this.speed = 0.9,
     this.neural = true,
     this.neuralVoice = defaultNeuralVoice,
+    this.leadInMs = defaultLeadInMs,
   });
 
   /// Id da voz escolhida ([TtsVoice.id]); nulo = o app escolhe a melhor
@@ -60,17 +61,31 @@ final class VoiceSettings {
 
   static const defaultNeuralVoice = 'pt-BR-Chirp3-HD-Kore';
 
+  /// Folga de silêncio, em milissegundos, antes das falas geradas (MP3):
+  /// o som do aparelho leva um instante para começar a sair e, sem folga,
+  /// o começo da palavra some. Menos folga = som mais imediato. Vale para
+  /// todos os cards.
+  final int leadInMs;
+
+  static const defaultLeadInMs = 100;
+  static const maxLeadInMs = 300;
+
   static const minSpeed = 0.5;
   static const maxSpeed = 1.5;
 
-  VoiceSettings copyWith({double? speed, bool? neural, String? neuralVoice}) =>
-      VoiceSettings(
-        voiceName: voiceName,
-        voiceLocale: voiceLocale,
-        speed: speed ?? this.speed,
-        neural: neural ?? this.neural,
-        neuralVoice: neuralVoice ?? this.neuralVoice,
-      );
+  VoiceSettings copyWith({
+    double? speed,
+    bool? neural,
+    String? neuralVoice,
+    int? leadInMs,
+  }) => VoiceSettings(
+    voiceName: voiceName,
+    voiceLocale: voiceLocale,
+    speed: speed ?? this.speed,
+    neural: neural ?? this.neural,
+    neuralVoice: neuralVoice ?? this.neuralVoice,
+    leadInMs: leadInMs ?? this.leadInMs,
+  );
 
   VoiceSettings withVoice(TtsVoice? voice) => VoiceSettings(
     voiceName: voice?.id,
@@ -78,6 +93,7 @@ final class VoiceSettings {
     speed: speed,
     neural: neural,
     neuralVoice: neuralVoice,
+    leadInMs: leadInMs,
   );
 }
 

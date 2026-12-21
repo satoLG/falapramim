@@ -17,6 +17,9 @@ abstract interface class RecordedAudioPlayer {
   Future<void> playBytes(Uint8List bytes);
 
   Future<void> stop();
+
+  /// Folga de silêncio posta antes das falas geradas (MP3).
+  set leadIn(Duration value);
 }
 
 /// Decide como um card fala, nesta ordem: voz gravada, fala gerada por voz
@@ -91,6 +94,7 @@ final class SpeechService {
 
   Future<void> configure(VoiceSettings settings) async {
     _settings = settings;
+    _recorded?.leadIn = Duration(milliseconds: settings.leadInMs);
     _activeVoice = await _engine.configure(settings);
   }
 

@@ -27,12 +27,13 @@ String sniffAudioMime(Uint8List bytes) {
   return 'audio/mpeg';
 }
 
-/// Silêncio posto no começo de um MP3 antes de tocar.
+/// Silêncio padrão posto no começo de um MP3 antes de tocar (ajustável em
+/// "Voz": `VoiceSettings.leadInMs`).
 ///
 /// O som do aparelho (sobretudo no iPhone) leva um instante para começar a
 /// sair, e a fala gerada pelo Google começa no primeiro milissegundo: sem
-/// essa folga o começo da palavra some ("Dormir" vira "ormir").
-const mp3LeadIn = Duration(milliseconds: 300);
+/// folga nenhuma o começo da palavra pode sumir ("Dormir" vira "ormir").
+const mp3LeadIn = Duration(milliseconds: 100);
 
 /// Devolve o MP3 com [lead] de silêncio no começo; qualquer outro formato
 /// volta como veio.
@@ -41,6 +42,7 @@ const mp3LeadIn = Duration(milliseconds: 300);
 /// copiado do primeiro quadro e o resto zerado, que o decodificador toca
 /// como silêncio.
 Uint8List withLeadingSilence(Uint8List bytes, {Duration lead = mp3LeadIn}) {
+  if (lead <= Duration.zero) return bytes;
   if (bytes.length < 4 || bytes[0] != 0xFF || (bytes[1] & 0xE0) != 0xE0) {
     return bytes;
   }

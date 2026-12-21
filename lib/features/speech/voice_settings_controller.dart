@@ -13,6 +13,7 @@ class VoiceSettingsController extends Notifier<VoiceSettings> {
   static const _speed = 'voice_speed';
   static const _neural = 'voice_neural';
   static const _neuralVoice = 'voice_neural_name';
+  static const _leadIn = 'voice_lead_in_ms';
 
   static VoiceSettings load(SharedPreferences? prefs) => VoiceSettings(
     voiceName: prefs?.getString(_name),
@@ -25,6 +26,10 @@ class VoiceSettingsController extends Notifier<VoiceSettings> {
     neuralVoice: neuralVoices.containsKey(prefs?.getString(_neuralVoice))
         ? prefs!.getString(_neuralVoice)!
         : VoiceSettings.defaultNeuralVoice,
+    leadInMs: (prefs?.getInt(_leadIn) ?? VoiceSettings.defaultLeadInMs).clamp(
+      0,
+      VoiceSettings.maxLeadInMs,
+    ),
   );
 
   @override
@@ -40,6 +45,10 @@ class VoiceSettingsController extends Notifier<VoiceSettings> {
   );
 
   Future<void> setNeural(bool on) => _apply(state.copyWith(neural: on));
+
+  Future<void> setLeadIn(int ms) => _apply(
+    state.copyWith(leadInMs: ms.clamp(0, VoiceSettings.maxLeadInMs)),
+  );
 
   Future<void> setNeuralVoice(String voice) =>
       _apply(state.copyWith(neuralVoice: voice));
@@ -58,6 +67,7 @@ class VoiceSettingsController extends Notifier<VoiceSettings> {
       await prefs.setDouble(_speed, next.speed);
       await prefs.setBool(_neural, next.neural);
       await prefs.setString(_neuralVoice, next.neuralVoice);
+      await prefs.setInt(_leadIn, next.leadInMs);
     }
     await ref.read(speechProvider).configure(next);
   }

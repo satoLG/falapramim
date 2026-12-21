@@ -14,6 +14,9 @@ final class MediaAudioPlayer implements RecordedAudioPlayer {
   final AudioPlayer _player = AudioPlayer();
 
   @override
+  Duration leadIn = mp3LeadIn;
+
+  @override
   Future<bool> play(String mediaId) async {
     final bytes = await _media.watch(mediaId).first;
     if (bytes == null || bytes.isEmpty) return false;
@@ -25,7 +28,8 @@ final class MediaAudioPlayer implements RecordedAudioPlayer {
   Future<void> playBytes(Uint8List bytes) async {
     await _player.stop();
     final mime = sniffAudioMime(bytes);
-    final source = mime == 'audio/mpeg' ? withLeadingSilence(bytes) : bytes;
+    final source = mime == 'audio/mpeg' ? withLeadingSilence(bytes, lead: leadIn)
+        : bytes;
     await _player.play(BytesSource(source, mimeType: mime));
     // Termina quando o áudio acaba ou é parado (outro toque, outra fala).
     if (_player.state != PlayerState.playing) return;

@@ -44,6 +44,9 @@ final class FakeRecorded implements RecordedAudioPlayer {
   Future<void> playBytes(Uint8List bytes) async {}
 
   @override
+  set leadIn(Duration value) {}
+
+  @override
   Future<void> stop() async {}
 }
 

@@ -74,7 +74,7 @@ void main() {
     // Primeiro quadro como o do Google: MPEG2 Layer III, 32 kb/s, 24 kHz,
     // quadros de 96 bytes e 24 ms.
     final mp3 = Uint8List.fromList([0xFF, 0xF3, 0x44, 0xC4, 1, 2, 3]);
-    final out = withLeadingSilence(mp3);
+    final out = withLeadingSilence(mp3, lead: const Duration(milliseconds: 300));
     const frames = 13; // 300 ms / 24 ms, arredondado para cima
     expect(out.length, frames * 96 + mp3.length);
     expect(out.sublist(0, 4), [0xFF, 0xF3, 0x44, 0xC4]);
@@ -84,5 +84,6 @@ void main() {
 
     final wav = Uint8List.fromList('RIFF0000WAVE'.codeUnits);
     expect(withLeadingSilence(wav), same(wav));
+    expect(withLeadingSilence(mp3, lead: Duration.zero), same(mp3));
   });
 }

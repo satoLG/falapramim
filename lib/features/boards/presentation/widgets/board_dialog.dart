@@ -6,17 +6,20 @@ import '../../../../core/ui/board_symbol.dart';
 /// Nome e símbolo escolhidos para uma prancha.
 typedef BoardDetails = ({String name, String icon});
 
-/// Pede nome e símbolo da prancha. Devolve `null` se a pessoa fechar sem
-/// salvar. Símbolos de outras pranchas ([usedByOthers]) aparecem apagados,
-/// mas continuam disponíveis.
+/// Pede nome e símbolo da prancha numa gaveta que sobe de baixo, como as
+/// outras do app. Devolve `null` se a pessoa fechar sem salvar. Símbolos de
+/// outras pranchas ([usedByOthers]) aparecem apagados, mas continuam
+/// disponíveis.
 Future<BoardDetails?> showBoardDialog(
   BuildContext context, {
   String initialName = '',
   String? initialIcon,
   Iterable<String?> usedByOthers = const [],
 }) {
-  return showDialog<BoardDetails>(
+  return showModalBottomSheet<BoardDetails>(
     context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
     builder: (_) => _BoardDialog(
       initialName: initialName,
       initialIcon: initialIcon ?? firstFreeSymbol(usedByOthers),
@@ -60,18 +63,20 @@ class _BoardDialogState extends State<_BoardDialog> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final title = widget.initialName.isEmpty ? 'Criar prancha' : 'Editar prancha';
-    return Dialog(
-      clipBehavior: Clip.antiAlias,
+    final media = MediaQuery.of(context);
+    return Padding(
+      // O teclado empurra a gaveta para cima.
+      padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 400),
+        constraints: BoxConstraints(maxHeight: media.size.height * 0.85),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // Cabeçalho fixo: fica no topo enquanto o resto rola, sem fundo
-            // próprio (usa o do modal), com as ações sempre à mão.
+            // próprio (usa o da gaveta), com as ações sempre à mão.
             Padding(
-              padding: const EdgeInsets.fromLTRB(24, 16, 12, 8),
+              padding: const EdgeInsets.fromLTRB(24, 0, 12, 8),
               child: Row(
                 children: [
                   Expanded(
@@ -123,19 +128,34 @@ class _BoardDialogState extends State<_BoardDialog> {
                         ),
                       ),
                       const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          for (final entry in boardSymbols.entries)
-                            _SymbolChoice(
-                              name: entry.key,
-                              label: entry.value,
-                              selected: entry.key == _icon,
-                              used: widget.used.contains(entry.key),
-                              onTap: () => setState(() => _icon = entry.key),
+                      // Grade centrada: quantas colunas cabem, em bloco no
+                      // meio, com os símbolos alinhados em colunas.
+                      LayoutBuilder(
+                        builder: (context, box) {
+                          const cell = 48.0, gap = 6.0;
+                          final columns =
+                              ((box.maxWidth + gap) / (cell + gap)).floor();
+                          return Center(
+                            child: SizedBox(
+                              width: columns * (cell + gap) - gap,
+                              child: Wrap(
+                                spacing: gap,
+                                runSpacing: gap,
+                                children: [
+                                  for (final entry in boardSymbols.entries)
+                                    _SymbolChoice(
+                                      name: entry.key,
+                                      label: entry.value,
+                                      selected: entry.key == _icon,
+                                      used: widget.used.contains(entry.key),
+                                      onTap: () =>
+                                          setState(() => _icon = entry.key),
+                                    ),
+                                ],
+                              ),
                             ),
-                        ],
+                          );
+                        },
                       ),
                     ],
                   ),
