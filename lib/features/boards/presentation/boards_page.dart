@@ -9,6 +9,7 @@ import '../../../core/ui/app_icon.dart';
 import '../../../core/ui/mascot_help.dart';
 import '../../../core/ui/motion.dart';
 import '../../../core/ui/board_symbol.dart';
+import '../../images/background_remover.dart';
 import '../../speech/voice_sheet.dart';
 import '../domain/board.dart';
 import 'widgets/board_dialog.dart';
@@ -36,6 +37,9 @@ class BoardsPage extends ConsumerWidget {
     final auth = ref.watch(authProvider);
     final boards = ref.watch(boardsProvider);
     final scheme = Theme.of(context).colorScheme;
+    // Passou da entrada: baixa em segundo plano o que o recorte de fundo
+    // das imagens precisa.
+    BackgroundRemover.instance.prepareSoon();
 
     return Scaffold(
       appBar: AppBar(

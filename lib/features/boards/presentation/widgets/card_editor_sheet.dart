@@ -11,6 +11,7 @@ import '../../../../core/ui/mascot.dart';
 import '../../../../core/ui/mascot_help.dart';
 import '../../../../core/ui/motion.dart';
 import '../../../audio/card_audio_recorder.dart';
+import '../../../images/background_remover.dart';
 import '../../../speech/speech_service.dart';
 import '../../domain/board.dart';
 import '../../domain/board_card.dart';
@@ -61,6 +62,15 @@ class _CardEditorSheetState extends ConsumerState<CardEditorSheet> {
   Uint8List? _newImage;
   String _newImageType = 'image/jpeg';
   bool _saving = false;
+
+  // Recorte de fundo: a imagem de antes fica guardada para voltar atrás
+  // (nula quando a de antes era a já salva no card).
+  bool _cutting = false;
+  bool _cut = false;
+  Uint8List? _beforeCut;
+  String _beforeCutType = 'image/jpeg';
+  ImageFit _beforeCutFit = ImageFit.cover;
+  String? _cutMessage;
 
   // Gravação de voz própria do card.
   CardAudioRecorder? _recorder;
@@ -159,8 +169,52 @@ class _CardEditorSheetState extends ConsumerState<CardEditorSheet> {
     setState(() {
       _newImage = bytes;
       _newImageType = file.mimeType ?? 'image/jpeg';
+      _cut = false;
+      _cutMessage = null;
     });
   }
+
+  Future<void> _cutBackground() async {
+    final existingId = widget.card?.imageId;
+    final source = _newImage ??
+        (existingId == null
+            ? null
+            : await ref.read(mediaBytesProvider(existingId).future));
+    if (source == null) return;
+    setState(() {
+      _cutting = true;
+      _cutMessage = null;
+    });
+    Uint8List? result;
+    try {
+      result = await BackgroundRemover.instance.remove(source);
+    } catch (_) {
+      result = null;
+    }
+    if (!mounted) return;
+    setState(() {
+      _cutting = false;
+      if (result == null) {
+        _cutMessage = 'Não deu para achar o objeto principal desta imagem.';
+        return;
+      }
+      _beforeCut = _newImage;
+      _beforeCutType = _newImageType;
+      _beforeCutFit = _fit;
+      _newImage = result;
+      _newImageType = 'image/png';
+      // Sem fundo, o objeto aparece inteiro sobre a cor do card.
+      _fit = ImageFit.contain;
+      _cut = true;
+    });
+  }
+
+  void _undoCut() => setState(() {
+    _newImage = _beforeCut;
+    _newImageType = _beforeCutType;
+    _fit = _beforeCutFit;
+    _cut = false;
+  });
 
   Future<void> _preview() {
     if (_hasAudio) return _playAudio();
@@ -239,6 +293,7 @@ class _CardEditorSheetState extends ConsumerState<CardEditorSheet> {
               _ImageSlot(
                 bytes: _newImage,
                 existingImageId: existingImageId,
+                contain: _fit == ImageFit.contain,
                 onTap: _pickImage,
               ),
               const SizedBox(width: 16),
@@ -262,6 +317,19 @@ class _CardEditorSheetState extends ConsumerState<CardEditorSheet> {
             ],
           ),
           const SizedBox(height: 12),
+          if (hasImage)
+            ValueListenableBuilder<bool>(
+              valueListenable: BackgroundRemover.instance.available,
+              builder: (context, available, _) => available || _cut
+                  ? _CutRow(
+                      cutting: _cutting,
+                      cut: _cut,
+                      message: _cutMessage,
+                      onCut: _cutBackground,
+                      onUndo: _undoCut,
+                    )
+                  : const SizedBox.shrink(),
+            ),
           if (hasImage) ...[
             SegmentedButton<ImageFit>(
               showSelectedIcon: false,
@@ -470,15 +538,78 @@ class _AudioRow extends StatelessWidget {
   }
 }
 
+/// Botão de tirar o fundo da imagem (ou voltar à foto original).
+class _CutRow extends StatelessWidget {
+  const _CutRow({
+    required this.cutting,
+    required this.cut,
+    required this.message,
+    required this.onCut,
+    required this.onUndo,
+  });
+
+  final bool cutting;
+  final bool cut;
+  final String? message;
+  final VoidCallback onCut;
+  final VoidCallback onUndo;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (cutting)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 10),
+              child: Row(
+                children: [
+                  SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                  SizedBox(width: 12),
+                  Text('Tirando o fundo…'),
+                ],
+              ),
+            )
+          else if (cut)
+            TextButton.icon(
+              onPressed: onUndo,
+              icon: const AppIcon(AppIcons.undo, size: 20),
+              label: const Text('Voltar à foto com fundo'),
+            )
+          else
+            TextButton.icon(
+              onPressed: onCut,
+              icon: const AppIcon(AppIcons.scissors, size: 20),
+              label: const Text('Tirar fundo'),
+            ),
+          if (message != null)
+            Text(
+              message!,
+              style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 13),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 class _ImageSlot extends ConsumerWidget {
   const _ImageSlot({
     required this.bytes,
     required this.existingImageId,
     required this.onTap,
+    this.contain = false,
   });
 
   final Uint8List? bytes;
   final String? existingImageId;
+  final bool contain;
   final VoidCallback onTap;
 
   @override
@@ -508,7 +639,10 @@ class _ImageSlot extends ConsumerWidget {
                 )
               : ClipRRect(
                   borderRadius: BorderRadius.circular(16),
-                  child: Image.memory(shown, fit: BoxFit.cover),
+                  child: Image.memory(
+                    shown,
+                    fit: contain ? BoxFit.contain : BoxFit.cover,
+                  ),
                 ),
         ),
       ),

@@ -5,7 +5,7 @@
 //   a cópia salva só entra sem internet.
 // - Supabase, PowerSync e outros domínios passam direto.
 
-const CACHE = 'pranchas-shell-v8';
+const CACHE = 'pranchas-shell-v9';
 
 const CORE = [
   './',
@@ -17,6 +17,8 @@ const CORE = [
   'main.dart.js',
   'powersync_db.worker.js',
   'sqlite3.wasm',
+  'recorte.js',
+  'recorte_worker.js',
   'canvaskit/canvaskit.js',
   'canvaskit/canvaskit.wasm',
   'canvaskit/chromium/canvaskit.js',
@@ -49,9 +51,10 @@ self.addEventListener('activate', (event) => {
     (async () => {
       const keys = await caches.keys();
       await Promise.all(
-        // 'fala-midia' guarda as imagens e áudios dos cards: não é do app.
+        // 'fala-midia' (imagens e áudios dos cards) e 'fala-recorte-*'
+        // (modelo do recorte de fundo) não são do app: ficam.
         keys
-          .filter((k) => k !== CACHE && k !== 'fala-midia')
+          .filter((k) => k !== CACHE && !k.startsWith('fala-'))
           .map((k) => caches.delete(k)),
       );
       await self.clients.claim();
@@ -80,6 +83,18 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   if (url.origin !== self.location.origin) return;
+  // Motor e modelo do recorte de fundo (ai/): o recorte.js baixa para o
+  // cache 'fala-recorte-v2' e daqui saem dele, sem guardar outra cópia de
+  // ~57 MB no cache do app.
+  if (url.pathname.includes('/ai/')) {
+    event.respondWith(
+      (async () => {
+        const cache = await caches.open('fala-recorte-v2');
+        return (await cache.match(request.url)) ?? fetch(request);
+      })(),
+    );
+    return;
+  }
 
   // Rede primeiro, sempre conferindo com o servidor (sem o cache do
   // navegador): uma versão nova aparece já na próxima abertura. Sem

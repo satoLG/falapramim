@@ -60,6 +60,26 @@ jobs:
           grep -q "flutter_bootstrap.js?v=$v" build/web/index.html
           grep -q "main.dart.js?v=$v" build/web/flutter_bootstrap.js
 
+      # Recorte de fundo das imagens (web/recorte.js): motor ONNX Runtime
+      # Web e o modelo IS-Net (pesos em 8 bits, entrada de 640), que ficam
+      # fora do repositório. Conferidos pelo hash.
+      - name: Arquivos do recorte de fundo
+        run: |
+          mkdir -p build/web/ai
+          cd build/web/ai
+          ort=https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist
+          curl -fsSL -o ort.wasm.min.mjs "$ort/ort.wasm.min.mjs"
+          curl -fsSL -o ort-wasm-simd-threaded.mjs "$ort/ort-wasm-simd-threaded.mjs"
+          curl -fsSL -o ort-wasm-simd-threaded.wasm "$ort/ort-wasm-simd-threaded.wasm"
+          curl -fsSL -o recorte-isnet-w8-640.onnx \
+            "https://github.com/${{ github.repository }}/releases/download/modelos-v1/recorte-isnet-w8-640.onnx"
+          printf '%s\n' \
+            "6ef726f355b791129f7ddf3f62e7877a16b9b777abe87004b8ab306e6b9cf265  ort.wasm.min.mjs" \
+            "30dd851d9c00622940500f71ddd2ff8820c5cb65270816080175b958705385a8  ort-wasm-simd-threaded.mjs" \
+            "71aef04959c5c1b6de461b6538e2058e306610034a85aad2742d0c7fd4533fe4  ort-wasm-simd-threaded.wasm" \
+            "e4b8b6d7709ea986c027f52aeb03c05ca7e68553a28da8711a72304ae26f5cb8  recorte-isnet-w8-640.onnx" \
+            | sha256sum -c -
+
       # Rotas são por hash (#/), mas um 404.html evita página em branco
       # se alguém abrir um caminho direto.
       - run: cp build/web/index.html build/web/404.html
