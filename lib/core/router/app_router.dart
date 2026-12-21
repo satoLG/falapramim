@@ -7,6 +7,7 @@ import '../../features/auth/data/auth_repository.dart';
 import '../../features/auth/presentation/sign_in_page.dart';
 import '../../features/boards/presentation/board_page.dart';
 import '../../features/boards/presentation/boards_page.dart';
+import '../ui/mascot_help.dart';
 import '../ui/mascot_preview_page.dart';
 
 GoRouter createRouter(AuthRepository auth) {
@@ -15,6 +16,7 @@ GoRouter createRouter(AuthRepository auth) {
   return GoRouter(
     initialLocation: '/',
     refreshListenable: refresh,
+    observers: [mascotRouteObserver],
     redirect: (context, state) {
       final signedIn = auth.userId != null;
       if (state.matchedLocation == '/mascote') return null;

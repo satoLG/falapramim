@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../config/env.dart';
@@ -11,23 +12,27 @@ import 'mascot.dart';
 /// Telas que o balãozinho sabe explicar.
 enum HelpTopic { home, board, boardEditing }
 
-/// Largura do espaço do balãozinho no começo da barra de cima. Igual em
-/// todas as telas, para ele ficar exatamente no mesmo lugar.
-const mascotLeadingWidth = 12.0 + 56 + 4;
+/// Altura da barra de cima em todas as telas.
+const appBarHeight = 72.0;
 
-/// O balãozinho na posição fixa do canto de cima, à esquerda (use como
-/// `leading` da AppBar, com `leadingWidth: mascotLeadingWidth`).
-class MascotLeading extends StatelessWidget {
-  const MascotLeading({super.key, required this.topic});
+/// Largura reservada para o balãozinho no começo da barra de cima. Igual
+/// em todas as telas.
+const mascotLeadingWidth = 72.0;
 
-  final HelpTopic topic;
+/// Espaço vazio no lugar do balãozinho na barra de cima (use como
+/// `leading` da AppBar, com `leadingWidth: mascotLeadingWidth`). O
+/// balãozinho de verdade fica por cima de todas as telas ([MascotHost]),
+/// então não pisca nem se mexe quando a tela muda.
+class MascotSlot extends StatelessWidget {
+  const MascotSlot({super.key});
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(left: 12, right: 4),
-    child: Center(child: MascotHelpButton(topic: topic)),
-  );
+  Widget build(BuildContext context) =>
+      const SizedBox(width: mascotLeadingWidth);
 }
+
+/// Se a prancha aberta está no modo de edição (muda a ajuda do balãozinho).
+bool mascotBoardEditing = false;
 
 /// Uma fala rápida do balãozinho.
 class MascotLine {
@@ -36,31 +41,65 @@ class MascotLine {
   final DateTime at;
 }
 
-/// Última fala pedida. O balãozinho do cabeçalho da tela visível mostra a
-/// fala num balão de quadrinho que sai dele e some sozinho.
+/// Última fala pedida. O balãozinho mostra a fala num balão de quadrinho
+/// que sai dele e some sozinho.
 final mascotLines = ValueNotifier<MascotLine?>(null);
 
 /// Faz o balãozinho comentar algo rápido, em situações que pedem.
 void mascotSay(String text) => mascotLines.value = MascotLine(text);
 
-/// O balãozinho fixo no canto de cima, à esquerda, em todas as telas. Fala
-/// junto com os cards, olha para cima quando sincroniza, comenta com falas
-/// rápidas ([mascotSay]) e, ao ser tocado, explica a tela em que a pessoa
-/// está. Um [Hero] o mantém parado no mesmo lugar quando a tela muda.
-class MascotHelpButton extends ConsumerStatefulWidget {
-  const MascotHelpButton({super.key, required this.topic, this.size = 56});
+/// Observa a navegação: com uma folha ou diálogo aberto o balãozinho sai de
+/// cena (ele fica por cima de tudo e ficaria aceso sobre o fundo escuro).
+final mascotRouteObserver = _PopupObserver();
 
-  final HelpTopic topic;
-  final double size;
+class _PopupObserver extends NavigatorObserver {
+  final popups = ValueNotifier<int>(0);
+
+  void _change(Route<dynamic>? route, int delta) {
+    if (route is PopupRoute) {
+      // Fora do quadro atual: a navegação avisa no meio de uma construção.
+      final next = (popups.value + delta).clamp(0, 99);
+      WidgetsBinding.instance.addPostFrameCallback((_) => popups.value = next);
+    }
+  }
 
   @override
-  ConsumerState<MascotHelpButton> createState() => _MascotHelpButtonState();
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      _change(route, 1);
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      _change(route, -1);
+
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      _change(route, -1);
 }
 
-class _MascotHelpButtonState extends ConsumerState<MascotHelpButton>
+/// O balãozinho fixo no canto de cima, à esquerda, por cima de todas as
+/// telas depois do login (fica em `MaterialApp.builder`, fora das rotas:
+/// a troca de tela não o refaz). Fala junto com os cards, olha para cima
+/// quando sincroniza, comenta com falas rápidas ([mascotSay]) e, ao ser
+/// tocado, explica a tela em que a pessoa está.
+class MascotHost extends ConsumerStatefulWidget {
+  const MascotHost({super.key, required this.router});
+
+  final GoRouter router;
+
+  @override
+  ConsumerState<MascotHost> createState() => _MascotHostState();
+}
+
+class _MascotHostState extends ConsumerState<MascotHost>
     with SingleTickerProviderStateMixin {
-  final _link = LayerLink();
-  final _portal = OverlayPortalController();
+  /// Tamanho do quadro do desenho. O balão ocupa 2/3 da largura e fica na
+  /// parte de baixo do quadro (em cima ficam as notinhas), por isso o
+  /// quadro sobe um pouco para o balão ficar no meio da barra.
+  static const _size = 72.0;
+  static const _bubbleCenterY = 155 / 240;
+  static const _bubbleLeft = 28 / 240;
+  static const _bubbleBottom = 227 / 240;
+
   late final _pop = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 260),
@@ -68,30 +107,35 @@ class _MascotHelpButtonState extends ConsumerState<MascotHelpButton>
   );
   Timer? _hide;
   String _text = '';
+  bool _showing = false;
+
+  GoRouterDelegate get _delegate => widget.router.routerDelegate;
+
+  String get _path => _delegate.currentConfiguration.uri.path;
+
+  bool get _visible => _path == '/' || _path.startsWith('/prancha/');
 
   @override
   void initState() {
     super.initState();
     mascotLines.addListener(_onLine);
-    // Fala pedida logo antes desta tela abrir (ex.: prancha recém-criada).
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final line = mascotLines.value;
-      if (line != null &&
-          DateTime.now().difference(line.at) < const Duration(seconds: 2)) {
-        _onLine();
-      }
-    });
+    _delegate.addListener(_onRoute);
+    mascotRouteObserver.popups.addListener(_onRoute);
+  }
+
+  void _onRoute() {
+    if (!mounted) return;
+    if (!_visible || mascotRouteObserver.popups.value > 0) _dismiss();
+    setState(() {});
   }
 
   void _onLine() {
     final line = mascotLines.value;
-    // Só o balão da tela que está à vista fala (as de baixo ficam com o
-    // TickerMode desligado).
-    if (line == null || !mounted || !TickerMode.getNotifier(context).value) {
-      return;
-    }
-    setState(() => _text = line.text);
-    _portal.show();
+    if (line == null || !mounted || !_visible) return;
+    setState(() {
+      _text = line.text;
+      _showing = true;
+    });
     _pop.forward(from: 0);
     _hide?.cancel();
     final ms = (1600 + line.text.length * 55).clamp(2400, 5500);
@@ -100,14 +144,29 @@ class _MascotHelpButtonState extends ConsumerState<MascotHelpButton>
 
   Future<void> _dismiss() async {
     _hide?.cancel();
-    if (!mounted || !_portal.isShowing) return;
+    if (!mounted || !_showing) return;
     await _pop.reverse();
-    if (mounted) setState(_portal.hide);
+    if (mounted) setState(() => _showing = false);
+  }
+
+  HelpTopic get _topic {
+    if (_path == '/') return HelpTopic.home;
+    return mascotBoardEditing ? HelpTopic.boardEditing : HelpTopic.board;
+  }
+
+  void _openHelp() {
+    final context = _delegate.navigatorKey.currentContext;
+    if (context == null) return;
+    _dismiss();
+    celebrateMascot();
+    showHelpSheet(context, _topic);
   }
 
   @override
   void dispose() {
     mascotLines.removeListener(_onLine);
+    _delegate.removeListener(_onRoute);
+    mascotRouteObserver.popups.removeListener(_onRoute);
     _hide?.cancel();
     _pop.dispose();
     super.dispose();
@@ -115,54 +174,45 @@ class _MascotHelpButtonState extends ConsumerState<MascotHelpButton>
 
   @override
   Widget build(BuildContext context) {
+    final visible = _visible && mascotRouteObserver.popups.value == 0;
     final speaking = ref.watch(speechProvider).speaking;
     final status = Env.hasBackend ? ref.watch(syncStatusProvider).value : null;
     final syncing = status != null && (status.uploading || status.downloading);
-    final size = widget.size;
-    return CompositedTransformTarget(
-      link: _link,
-      child: OverlayPortal(
-        controller: _portal,
-        overlayChildBuilder: (context) => CompositedTransformFollower(
-          link: _link,
-          showWhenUnlinked: false,
-          targetAnchor: Alignment.bottomLeft,
-          offset: Offset(size * 0.18, 2),
-          child: Align(
-            alignment: Alignment.topLeft,
-            child: _SpeechBubble(
-              text: _text,
-              animation: _pop,
-              onTap: _dismiss,
-            ),
-          ),
-        ),
-        child: Tooltip(
-            message: 'Ajuda',
-            child: Semantics(
-              button: true,
-              label: 'Ajuda sobre esta tela',
-              child: InkResponse(
-                radius: size * 0.6,
-                onTap: () {
-                  _dismiss();
-                  celebrateMascot();
-                  showHelpSheet(context, widget.topic);
-                },
-                // Só o desenho voa no Hero (o toque precisa de um Material
-                // em volta, que não existe durante o voo).
-                child: Hero(
-                  tag: 'mascote',
-                  child: ValueListenableBuilder<String?>(
-                    valueListenable: speaking,
-                    builder: (context, key, _) => AnimatedBuilder(
-                      animation: _pop,
-                      builder: (context, _) => Mascot(
-                        size: size,
-                        talking: key != null ||
-                            _pop.status == AnimationStatus.forward ||
-                            (_pop.isCompleted && _hide?.isActive == true),
-                        syncing: syncing,
+    final top = MediaQuery.paddingOf(context).top;
+    // Quadro posicionado para o balão ficar centrado na barra e começar a
+    // 12 px da borda, como os ícones do outro lado.
+    final frameTop = top + appBarHeight / 2 - _size * _bubbleCenterY;
+    final frameLeft = 12 - _size * _bubbleLeft;
+
+    return Stack(
+      children: [
+        Positioned(
+          left: frameLeft,
+          top: frameTop,
+          child: IgnorePointer(
+            ignoring: !visible,
+            child: AnimatedOpacity(
+              opacity: visible ? 1 : 0,
+              duration: const Duration(milliseconds: 200),
+              child: Semantics(
+                button: true,
+                label: 'Ajuda sobre esta tela',
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: InkResponse(
+                    radius: _size * 0.45,
+                    onTap: _openHelp,
+                    child: ValueListenableBuilder<String?>(
+                      valueListenable: speaking,
+                      builder: (context, key, _) => AnimatedBuilder(
+                        animation: _pop,
+                        builder: (context, _) => Mascot(
+                          size: _size,
+                          talking: key != null ||
+                              _pop.status == AnimationStatus.forward ||
+                              (_pop.isCompleted && _hide?.isActive == true),
+                          syncing: syncing,
+                        ),
                       ),
                     ),
                   ),
@@ -170,7 +220,18 @@ class _MascotHelpButtonState extends ConsumerState<MascotHelpButton>
               ),
             ),
           ),
-      ),
+        ),
+        if (_showing && visible)
+          Positioned(
+            left: 12,
+            top: frameTop + _size * _bubbleBottom + 2,
+            child: _SpeechBubble(
+              text: _text,
+              animation: _pop,
+              onTap: _dismiss,
+            ),
+          ),
+      ],
     );
   }
 }

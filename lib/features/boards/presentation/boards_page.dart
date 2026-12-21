@@ -40,7 +40,7 @@ class BoardsPage extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         leadingWidth: mascotLeadingWidth,
-        leading: const MascotLeading(topic: HelpTopic.home),
+        leading: const MascotSlot(),
         actions: [
           if (Env.hasBackend) const SyncIndicator(),
           IconButton(

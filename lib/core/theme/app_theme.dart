@@ -49,12 +49,20 @@ abstract final class AppTheme {
       textTheme: textTheme,
       useMaterial3: true,
       visualDensity: VisualDensity.standard,
+      // Troca de tela em dois tempos: a tela de saída some antes de a nova
+      // aparecer, sem as duas barras de cima por cima uma da outra.
+      pageTransitionsTheme: PageTransitionsTheme(
+        builders: {
+          for (final platform in TargetPlatform.values)
+            platform: _FadeThroughTransitionsBuilder(),
+        },
+      ),
       // O fundo (papel + rabiscos) vem do DoodleBackground, atrás de tudo.
       scaffoldBackgroundColor: Colors.transparent,
       appBarTheme: AppBarTheme(
         centerTitle: false,
         // Barra mais alta e ícones maiores: fáceis de ver e de tocar.
-        toolbarHeight: 72,
+        toolbarHeight: 72, // appBarHeight, em mascot_help.dart
         iconTheme: IconThemeData(color: scheme.onSurface, size: 28),
         actionsIconTheme: IconThemeData(color: scheme.onSurface, size: 28),
         // Transparente sobre os rabiscos; cor cheia quando algo rola por baixo.
@@ -70,6 +78,10 @@ abstract final class AppTheme {
           fontSize: 22,
           fontWeight: FontWeight.w600,
           color: scheme.onSurface,
+          // Espaço igual acima e abaixo da letra: o nome fica no meio da
+          // barra, na linha dos ícones.
+          height: 1.2,
+          leadingDistribution: TextLeadingDistribution.even,
         ),
       ),
       cardTheme: CardThemeData(
@@ -97,6 +109,42 @@ abstract final class AppTheme {
         showDragHandle: true,
       ),
       dividerTheme: DividerThemeData(color: scheme.outlineVariant),
+    );
+  }
+}
+
+/// A tela que sai some primeiro (35% do tempo) e só então a nova aparece,
+/// com um leve zoom. Na volta, o contrário.
+class _FadeThroughTransitionsBuilder extends PageTransitionsBuilder {
+  const _FadeThroughTransitionsBuilder();
+
+  static const _split = 0.35;
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final enter = CurvedAnimation(
+      parent: animation,
+      curve: const Interval(_split, 1, curve: Curves.easeOut),
+    );
+    final leave = CurvedAnimation(
+      parent: secondaryAnimation,
+      curve: const Interval(0, _split, curve: Curves.easeIn),
+    );
+    return FadeTransition(
+      opacity: ReverseAnimation(leave),
+      child: FadeTransition(
+        opacity: enter,
+        child: ScaleTransition(
+          scale: Tween(begin: 0.97, end: 1.0).animate(enter),
+          child: child,
+        ),
+      ),
     );
   }
 }

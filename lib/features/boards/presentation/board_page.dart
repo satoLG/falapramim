@@ -37,14 +37,25 @@ class _BoardPageState extends ConsumerState<BoardPage> {
   late bool _editing = widget.startEditing;
   bool _toldEmpty = false;
 
+  @override
+  void initState() {
+    super.initState();
+    mascotBoardEditing = _editing;
+  }
+
+  void _setEditing(bool value) {
+    setState(() => _editing = value);
+    mascotBoardEditing = value;
+  }
+
   void _finishEditing() {
-    setState(() => _editing = false);
+    _setEditing(false);
     final hasCards = ref.read(cardsProvider(widget.boardId)).value?.isNotEmpty ?? false;
     if (hasCards) mascotSay('Pronto! Toque num card e eu falo.');
   }
 
   void _newCard() {
-    setState(() => _editing = true);
+    _setEditing(true);
     showCardEditor(context, boardId: widget.boardId);
   }
 
@@ -54,13 +65,11 @@ class _BoardPageState extends ConsumerState<BoardPage> {
     final cards = ref.watch(cardsProvider(widget.boardId));
     return Scaffold(
       appBar: AppBar(
-        // O balãozinho fica no mesmo canto da tela inicial (o Hero o deixa
-        // parado na troca de tela); voltar, símbolo e nome vêm à direita,
-        // todos centrados na mesma linha.
+        // O balãozinho fica no mesmo canto da tela inicial (por cima de
+        // todas as telas); voltar, símbolo e nome vêm à direita, todos
+        // centrados na mesma linha.
         leadingWidth: mascotLeadingWidth,
-        leading: MascotLeading(
-          topic: _editing ? HelpTopic.boardEditing : HelpTopic.board,
-        ),
+        leading: const MascotSlot(),
         titleSpacing: 0,
         title: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
@@ -78,14 +87,14 @@ class _BoardPageState extends ConsumerState<BoardPage> {
               icon: const AppIcon(AppIcons.arrowLeft),
             ),
             if (board?.icon != null) ...[
-              const SizedBox(width: 4),
+              const SizedBox(width: 2),
               BoardSymbol(
                 board!.icon!,
-                size: 28,
+                size: 30,
                 color: Theme.of(context).colorScheme.onSurface,
               ),
             ],
-            const SizedBox(width: 10),
+            const SizedBox(width: 12),
             Expanded(
               child: Text(
                 board?.name ?? '',
@@ -112,7 +121,7 @@ class _BoardPageState extends ConsumerState<BoardPage> {
           else
             IconButton(
               tooltip: 'Editar',
-              onPressed: () => setState(() => _editing = true),
+              onPressed: () => _setEditing(true),
               icon: const AppIcon(AppIcons.pencil),
             ),
           const SizedBox(width: 8),

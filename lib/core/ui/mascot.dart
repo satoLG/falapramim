@@ -68,8 +68,7 @@ class _MascotState extends State<Mascot> {
   }
 
   /// Cria o controle na hora a partir do arquivo já carregado: o balão
-  /// aparece no primeiro quadro, sem piscar (inclusive durante o Hero que o
-  /// mantém parado no canto entre uma tela e outra).
+  /// aparece no primeiro quadro, sem piscar.
   void _attach(File file) {
     final controller = RiveWidgetController(
       file,
