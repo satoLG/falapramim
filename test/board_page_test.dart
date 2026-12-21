@@ -47,6 +47,9 @@ final class FakeRecorded implements RecordedAudioPlayer {
   set leadIn(Duration value) {}
 
   @override
+  Future<void> preload(Iterable<String> mediaIds) async {}
+
+  @override
   Future<void> stop() async {}
 }
 

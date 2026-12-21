@@ -20,6 +20,10 @@ abstract interface class RecordedAudioPlayer {
 
   /// Folga de silêncio posta antes das falas geradas (MP3).
   set leadIn(Duration value);
+
+  /// Deixa estes áudios prontos para tocar sem espera (os que já estão no
+  /// aparelho).
+  Future<void> preload(Iterable<String> mediaIds);
 }
 
 /// Decide como um card fala, nesta ordem: voz gravada, fala gerada por voz
@@ -67,6 +71,20 @@ final class SpeechService {
     }
     await _say(card.spokenText);
   });
+
+  /// Deixa prontos os áudios destes cards (gravados e, com a voz neural
+  /// ligada, as falas geradas), para o toque soar na hora.
+  Future<void> preload(Iterable<BoardCard> cards) async {
+    final recorded = _recorded;
+    if (recorded == null) return;
+    await recorded.preload([
+      for (final card in cards) ...[
+        if (card.audioId case final id?) id,
+        if (card.audioId == null && settings.neural && card.hasFreshNeural)
+          card.ttsAudioId!,
+      ],
+    ]);
+  }
 
   /// Prévia de um áudio ainda não salvo.
   Future<void> playBytes(Uint8List bytes) => _track(previewKey, () async {
