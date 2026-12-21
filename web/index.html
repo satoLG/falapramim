@@ -30,7 +30,10 @@
     screen, and it is up to the app to keep its own content out of the way,
     which is what `SafeArea` is for.
   -->
-  <!-- <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"> -->
+  <!-- Sem esta linha o Safari do iPhone desenha a abertura numa página de
+       980 px encolhida (logo minúsculo) e só dá o zoom certo quando o
+       Flutter coloca a dele: o logo parecia pular de pequeno para grande. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
@@ -45,6 +48,21 @@
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F6F2EA">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#131313">
+  <script>
+    // Tema escolhido no app (o shared_preferences guarda em
+    // "flutter.theme_mode"). Sem escolha, segue o aparelho. Roda antes de
+    // pintar, então a abertura já nasce no tema certo.
+    try {
+      const theme = JSON.parse(localStorage.getItem('flutter.theme_mode'));
+      if (theme === 'light' || theme === 'dark') {
+        document.querySelector('meta[name="color-scheme"]').content = theme;
+        for (const meta of document.querySelectorAll('meta[name="theme-color"]')) {
+          meta.removeAttribute('media');
+          meta.content = theme === 'dark' ? '#131313' : '#F6F2EA';
+        }
+      }
+    } catch {}
+  </script>
   <link rel="manifest" href="manifest.json">
   <!-- Mesmas fontes do app (assets/fonts): a abertura já usa o arquivo que
        o Flutter vai carregar, então o título não troca de fonte. -->
@@ -64,8 +82,15 @@
       src: url("assets/assets/fonts/Literata-Regular.ttf") format("truetype");
     }
     /* Tela de carregamento: aparece até o app desenhar a primeira tela. */
+    /* A meta color-scheme manda (o script acima a troca pelo tema do app);
+       as cores usam light-dark() e seguem. */
+    :root {
+      color-scheme: light dark;
+      &:has(> head > meta[name="color-scheme"][content="dark"]) { color-scheme: dark; }
+      &:has(> head > meta[name="color-scheme"][content="light"]) { color-scheme: light; }
+    }
     html, body { margin: 0; height: 100%; }
-    body { background: #F6F2EA; }
+    body { background: light-dark(#F6F2EA, #131313); }
     /* Mesmas medidas e posição da tela de entrar do app (logo de 120 px,
        20 px, título de 28 px, espaço do botão), abaixo da barra de 56 px:
        na troca, logo e título ficam parados. */
@@ -77,12 +102,12 @@
       display: grid;
       place-content: center;
       justify-items: center;
-      padding-top: 56px;
+      padding-top: 72px;
       box-sizing: border-box;
-      background: #F6F2EA;
-      color: #1F1F1F;
+      background: light-dark(#F6F2EA, #131313);
+      color: light-dark(#1F1F1F, #ECECEC);
       isolation: isolate;
-      --doodle: rgb(58 50 38 / 0.075);
+      --doodle: light-dark(rgb(58 50 38 / 0.075), rgb(255 255 255 / 0.055));
       font: 600 28px/36px "Fraunces", Georgia, serif;
       transition: opacity 350ms ease;
     }
@@ -140,8 +165,8 @@
       --_to: calc(90deg + var(--arc-end, 158deg));
       --size: 32px;
       --thickness: 3px;
-      --spinner-color: #5F5F5F;
-      --track-color: #E3E3E3;
+      --spinner-color: light-dark(#5F5F5F, #BDBDBD);
+      --track-color: light-dark(#E3E3E3, #2E2E2E);
       --_used-spinner-duration: 1.5s;
       width: var(--size);
       height: var(--size);
@@ -183,14 +208,20 @@
         --track-color: Canvas;
       }
     }
-    @media (prefers-color-scheme: dark) {
+    /* Navegador antigo, sem light-dark(): segue só o tema do aparelho. */
+    @supports not (color: light-dark(red, red)) {
+      body, #loading { background: #F6F2EA; color: #1F1F1F; }
+      #loading { --doodle: rgb(58 50 38 / 0.075); }
+      progress.loading-spinner:indeterminate { --spinner-color: #5F5F5F; --track-color: #E3E3E3; }
+    }
+    @media (prefers-color-scheme: dark) { @supports not (color: light-dark(red, red)) {
       body, #loading { background: #131313; color: #ECECEC; }
       #loading { --doodle: rgb(255 255 255 / 0.055); }
       progress.loading-spinner:indeterminate {
         --spinner-color: #BDBDBD;
         --track-color: #2E2E2E;
       }
-    }
+    } }
   </style>
 </head>
 <body>

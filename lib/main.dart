@@ -11,6 +11,7 @@ import 'core/app_services.dart';
 import 'core/boot_stage.dart';
 import 'core/providers.dart';
 import 'core/theme/theme_mode.dart';
+import 'core/ui/mascot.dart';
 import 'core/ui/startup_error_app.dart';
 import 'features/speech/voice_settings_controller.dart';
 
@@ -38,6 +39,12 @@ Future<void> main() async {
     return;
   }
   final preferences = await SharedPreferences.getInstance();
+  // O balãozinho fica no topo de todas as telas: carregado antes, ele já
+  // aparece no primeiro quadro.
+  await Mascot.preload().timeout(
+    const Duration(seconds: 4),
+    onTimeout: () => null,
+  );
   watchdog.cancel();
   enterBootStage('tela');
   // Voz salva neste aparelho (ou a melhor em pt-BR); sem esperar a lista

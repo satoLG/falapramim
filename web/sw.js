@@ -5,7 +5,7 @@
 //   a cópia salva só entra sem internet.
 // - Supabase, PowerSync e outros domínios passam direto.
 
-const CACHE = 'pranchas-shell-v7';
+const CACHE = 'pranchas-shell-v8';
 
 const CORE = [
   './',

@@ -20,22 +20,22 @@ class SyncIndicator extends ConsumerWidget {
 
     final icon = switch (state) {
       SyncState.syncing => Spinning(
-        child: AppIcon(AppIcons.refresh, size: 22, color: scheme.onSurface),
+        child: AppIcon(AppIcons.refresh, size: 28, color: scheme.onSurface),
       ),
       SyncState.connecting => Pulsing(
-        child: AppIcon(AppIcons.cloud, size: 22, color: scheme.onSurface),
+        child: AppIcon(AppIcons.cloud, size: 28, color: scheme.onSurface),
       ),
       SyncState.retrying => Pulsing(
-        child: AppIcon(AppIcons.cloudAlert, size: 22, color: scheme.error),
+        child: AppIcon(AppIcons.cloudAlert, size: 28, color: scheme.error),
       ),
       SyncState.synced => AppIcon(
         AppIcons.cloud,
-        size: 22,
+        size: 28,
         color: scheme.onSurfaceVariant,
       ),
       SyncState.offline => AppIcon(
         AppIcons.cloudOff,
-        size: 22,
+        size: 28,
         color: scheme.outline,
       ),
     };

@@ -10,6 +10,9 @@ final mascotCelebrations = ValueNotifier<int>(0);
 
 void celebrateMascot() => mascotCelebrations.value++;
 
+File? _sharedFile;
+Future<File?>? _loading;
+
 /// O balãozinho do app (`assets/rive/balao.riv`, feito em
 /// `tool/mascote/build.py`). Parado, ele respira e pisca; [talking] mexe a
 /// boca e solta notinhas; [syncing] olha para cima com reticências.
@@ -30,12 +33,22 @@ class Mascot extends StatefulWidget {
   static bool get available =>
       kIsWeb || !Platform.environment.containsKey('FLUTTER_TEST');
 
+  /// Carrega `balao.riv` uma vez só, para todos os balões. Chamado em
+  /// `main` antes da primeira tela; depois disso cada balão nasce pronto.
+  static Future<File?> preload() {
+    if (!available) return Future.value(null);
+    return _loading ??= File.asset(
+      'assets/rive/balao.riv',
+      riveFactory: Factory.rive,
+    ).then((file) => _sharedFile = file).catchError((Object _) => null);
+  }
+
   @override
   State<Mascot> createState() => _MascotState();
 }
 
 class _MascotState extends State<Mascot> {
-  FileLoader? _loader;
+  RiveWidgetController? _controller;
   BooleanInput? _talking;
   BooleanInput? _syncing;
   TriggerInput? _celebrate;
@@ -43,17 +56,27 @@ class _MascotState extends State<Mascot> {
   @override
   void initState() {
     super.initState();
-    if (Mascot.available) {
-      _loader = FileLoader.fromAsset(
-        'assets/rive/balao.riv',
-        riveFactory: Factory.rive,
-      );
-    }
     mascotCelebrations.addListener(_onCelebrate);
+    final file = _sharedFile;
+    if (file != null) {
+      _attach(file);
+    } else if (Mascot.available) {
+      Mascot.preload().then((file) {
+        if (mounted && file != null) setState(() => _attach(file));
+      });
+    }
   }
 
-  void _onLoaded(RiveLoaded state) {
-    final machine = state.controller.stateMachine;
+  /// Cria o controle na hora a partir do arquivo já carregado: o balão
+  /// aparece no primeiro quadro, sem piscar (inclusive durante o Hero que o
+  /// mantém parado no canto entre uma tela e outra).
+  void _attach(File file) {
+    final controller = RiveWidgetController(
+      file,
+      stateMachineSelector: StateMachineSelector.byName('Balao'),
+    );
+    _controller = controller;
+    final machine = controller.stateMachine;
     // ignore: deprecated_member_use
     _talking = machine.boolean('falando');
     // ignore: deprecated_member_use
@@ -82,30 +105,20 @@ class _MascotState extends State<Mascot> {
     _talking?.dispose();
     _syncing?.dispose();
     _celebrate?.dispose();
-    _loader?.dispose();
+    // O arquivo é compartilhado por todos os balões; só o controle é deste.
+    _controller?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final loader = _loader;
+    final controller = _controller;
     return ExcludeSemantics(
       child: SizedBox.square(
         dimension: widget.size,
-        child: loader == null
+        child: controller == null
             ? null
-            : RiveWidgetBuilder(
-                fileLoader: loader,
-                stateMachineSelector: const StateMachineNamed('Balao'),
-                onLoaded: _onLoaded,
-                builder: (context, state) => switch (state) {
-                  RiveLoaded() => RiveWidget(
-                    controller: state.controller,
-                    fit: Fit.contain,
-                  ),
-                  _ => const SizedBox.shrink(),
-                },
-              ),
+            : RiveWidget(controller: controller, fit: Fit.contain),
       ),
     );
   }

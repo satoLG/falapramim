@@ -53,6 +53,10 @@ abstract final class AppTheme {
       scaffoldBackgroundColor: Colors.transparent,
       appBarTheme: AppBarTheme(
         centerTitle: false,
+        // Barra mais alta e ícones maiores: fáceis de ver e de tocar.
+        toolbarHeight: 72,
+        iconTheme: IconThemeData(color: scheme.onSurface, size: 28),
+        actionsIconTheme: IconThemeData(color: scheme.onSurface, size: 28),
         // Transparente sobre os rabiscos; cor cheia quando algo rola por baixo.
         backgroundColor: WidgetStateColor.resolveWith(
           (states) => states.contains(WidgetState.scrolledUnder)

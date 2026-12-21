@@ -1,10 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/config/env.dart';
 import '../../../core/providers.dart';
 import '../../../core/ui/app_icon.dart';
-import '../../../core/ui/mascot.dart';
+import '../../../core/ui/board_symbol.dart';
 import '../../../core/ui/mascot_help.dart';
 import '../../../core/ui/motion.dart';
 import '../domain/board.dart';
@@ -34,6 +35,13 @@ class BoardPage extends ConsumerStatefulWidget {
 
 class _BoardPageState extends ConsumerState<BoardPage> {
   late bool _editing = widget.startEditing;
+  bool _toldEmpty = false;
+
+  void _finishEditing() {
+    setState(() => _editing = false);
+    final hasCards = ref.read(cardsProvider(widget.boardId)).value?.isNotEmpty ?? false;
+    if (hasCards) mascotSay('Pronto! Toque num card e eu falo.');
+  }
 
   void _newCard() {
     setState(() => _editing = true);
@@ -46,22 +54,44 @@ class _BoardPageState extends ConsumerState<BoardPage> {
     final cards = ref.watch(cardsProvider(widget.boardId));
     return Scaffold(
       appBar: AppBar(
-        automaticallyImplyLeading: false,
-        leading: Navigator.of(context).canPop()
-            ? IconButton(
-                tooltip: 'Voltar',
-                onPressed: () => Navigator.of(context).maybePop(),
-                icon: const AppIcon(AppIcons.arrowLeft),
-              )
-            : null,
+        // O balãozinho fica no mesmo canto da tela inicial (o Hero o deixa
+        // parado na troca de tela); voltar, símbolo e nome vêm à direita,
+        // todos centrados na mesma linha.
+        leadingWidth: mascotLeadingWidth,
+        leading: MascotLeading(
+          topic: _editing ? HelpTopic.boardEditing : HelpTopic.board,
+        ),
+        titleSpacing: 0,
         title: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            MascotHelpButton(
-              topic: _editing ? HelpTopic.boardEditing : HelpTopic.board,
+            IconButton(
+              tooltip: 'Voltar',
+              onPressed: () {
+                final navigator = Navigator.of(context);
+                if (navigator.canPop()) {
+                  navigator.pop();
+                } else {
+                  context.go('/');
+                }
+              },
+              icon: const AppIcon(AppIcons.arrowLeft),
             ),
-            const SizedBox(width: 8),
+            if (board?.icon != null) ...[
+              const SizedBox(width: 4),
+              BoardSymbol(
+                board!.icon!,
+                size: 28,
+                color: Theme.of(context).colorScheme.onSurface,
+              ),
+            ],
+            const SizedBox(width: 10),
             Expanded(
-              child: Text(board?.name ?? '', overflow: TextOverflow.ellipsis),
+              child: Text(
+                board?.name ?? '',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
           ],
         ),
@@ -77,7 +107,7 @@ class _BoardPageState extends ConsumerState<BoardPage> {
             FilledIconAction(
               icon: AppIcons.check,
               tooltip: 'Concluir',
-              onPressed: () => setState(() => _editing = false),
+              onPressed: _finishEditing,
             )
           else
             IconButton(
@@ -100,15 +130,15 @@ class _BoardPageState extends ConsumerState<BoardPage> {
         error: (e, _) => Center(child: Text('$e')),
         data: (list) {
           if (list.isEmpty) {
+            if (!_toldEmpty) {
+              _toldEmpty = true;
+              WidgetsBinding.instance.addPostFrameCallback(
+                (_) => mascotSay('Prancha vazia. Toque no + para criar o primeiro card.'),
+              );
+            }
             return Center(
               child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Mascot(size: 132),
-                    _FirstCard(onPressed: _newCard),
-                  ],
-                ),
+                child: _FirstCard(onPressed: _newCard),
               ),
             );
           }
