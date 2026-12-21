@@ -18,7 +18,11 @@ class StartupErrorApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
-      home: Scaffold(
+      // O fundo das telas do app é transparente (rabiscos por baixo); aqui
+      // não há rabiscos, então pinta o fundo do tema para o texto aparecer.
+      home: Builder(
+        builder: (context) => Scaffold(
+        backgroundColor: Theme.of(context).colorScheme.surface,
         body: SafeArea(
           child: Center(
             child: Padding(
@@ -41,11 +45,15 @@ class StartupErrorApp extends StatelessWidget {
                     style: const TextStyle(fontSize: 13),
                   ),
                   const SizedBox(height: 16),
-                  const Text(
-                    'Se continuar, feche esta aba (e outras com o app) e '
-                    'abra o app de novo.',
+                  Text(
+                    '$error'.contains('banco local')
+                        ? 'Provavelmente o app está aberto em outra aba e '
+                              'ela segura os dados. Feche as outras abas com '
+                              'o app e toque em Tentar de novo.'
+                        : 'Se continuar, feche esta aba (e outras com o '
+                              'app) e abra o app de novo.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 13),
+                    style: const TextStyle(fontSize: 13),
                   ),
                   const SizedBox(height: 24),
                   FilledButton(
@@ -57,6 +65,7 @@ class StartupErrorApp extends StatelessWidget {
             ),
           ),
         ),
+      ),
       ),
     );
   }
