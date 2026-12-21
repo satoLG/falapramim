@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/providers.dart';
+import '../data/auth_repository.dart';
 import '../../../core/theme/theme_mode.dart';
 import '../../../core/ui/app_logo.dart';
 import '../../../core/ui/app_icon.dart';
@@ -71,8 +72,12 @@ class _SignInPageState extends ConsumerState<SignInPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    // Já usa sem conta e veio ligar uma conta do Google.
-    final guest = ref.watch(authProvider).isGuest;
+    // Entrou com Google a partir do modo sem conta: a entrada fica
+    // liberada para quem não tem conta, então sai daqui por conta própria.
+    ref.listen(userIdProvider, (_, next) {
+      final id = next.value;
+      if (id != null && id != localUserId) context.go('/');
+    });
     return Scaffold(
       appBar: AppBar(actions: const [ThemeModeButton(), SizedBox(width: 8)]),
       body: SafeArea(
@@ -88,18 +93,6 @@ class _SignInPageState extends ConsumerState<SignInPage> {
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              if (guest) ...[
-                const SizedBox(height: 16),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 320),
-                  child: Text(
-                    'Entre para guardar suas pranchas na nuvem e usar em '
-                    'outros aparelhos. O que você já fez vai junto.',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodyLarge,
-                  ),
-                ),
-              ],
               const SizedBox(height: 48),
               if (kIsWeb)
                 SizedBox(
@@ -143,34 +136,15 @@ class _SignInPageState extends ConsumerState<SignInPage> {
                     textStyle: const TextStyle(fontSize: 16),
                   ),
                 ),
-              if (guest) ...[
-                const SizedBox(height: 24),
-                TextButton(
-                  onPressed: () => context.go('/'),
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size(260, 48),
-                    textStyle: const TextStyle(fontSize: 16),
-                  ),
-                  child: const Text('Agora não'),
+              const SizedBox(height: 24),
+              TextButton(
+                onPressed: _busy ? null : _continueAsGuest,
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(260, 48),
+                  textStyle: const TextStyle(fontSize: 16),
                 ),
-              ],
-              if (!guest) ...[
-                const SizedBox(height: 24),
-                TextButton(
-                  onPressed: _busy ? null : _continueAsGuest,
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size(260, 48),
-                    textStyle: const TextStyle(fontSize: 16),
-                  ),
-                  child: const Text('Usar sem conta'),
-                ),
-                Text(
-                  'Fica só neste aparelho. Dá para entrar depois.',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
+                child: const Text('Usar sem conta'),
+              ),
             ],
           ),
         ),

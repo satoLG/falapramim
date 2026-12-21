@@ -1,5 +1,4 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:powersync/powersync.dart';
 
@@ -11,7 +10,7 @@ import '../../../../core/ui/motion.dart';
 /// algo está acontecendo: gira enquanto envia ou baixa, pulsa enquanto
 /// conecta ou tenta de novo depois de um erro. Tocar explica o estado.
 ///
-/// Sem conta, mostra a nuvem riscada e leva para entrar com Google.
+/// Sem conta, mostra a nuvem riscada; tocar só explica.
 class SyncIndicator extends ConsumerWidget {
   const SyncIndicator({super.key});
 
@@ -23,7 +22,13 @@ class SyncIndicator extends ConsumerWidget {
     if (ref.watch(authProvider).isGuest) {
       return IconButton(
         tooltip: 'Sem conta: só neste aparelho',
-        onPressed: () => context.push('/entrar'),
+        onPressed: () => ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              content: Text('Sem conta: tudo fica só neste aparelho.'),
+            ),
+          ),
         icon: AppIcon(AppIcons.cloudOff, size: 28, color: scheme.outline),
       );
     }

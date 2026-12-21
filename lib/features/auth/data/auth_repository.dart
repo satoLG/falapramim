@@ -50,7 +50,7 @@ final class SupabaseAuthRepository implements AuthRepository {
     // Entrou com Google: deixa de ser o modo sem conta. Os dados locais
     // continuam e sobem para a conta (ver SyncController).
     _client.auth.onAuthStateChange.listen((state) {
-      if (state.session != null && isGuest) {
+      if (state.session != null && _prefs.containsKey(_guestKey)) {
         unawaited(_prefs.remove(_guestKey));
       }
     }, onError: (Object _) {});
@@ -199,6 +199,8 @@ final class SupabaseAuthRepository implements AuthRepository {
     if (_googleReady) {
       await GoogleSignIn.instance.signOut();
     }
+    // Sair leva para a entrada, não de volta ao modo sem conta.
+    await _prefs.remove(_guestKey);
     await _client.auth.signOut();
   }
 

@@ -59,6 +59,12 @@ class BoardsPage extends ConsumerWidget {
               tooltip: 'Sair',
               onPressed: auth.signOut,
               icon: const AppIcon(AppIcons.logOut),
+            )
+          else if (auth.isGuest)
+            IconButton(
+              tooltip: 'Entrar',
+              onPressed: () => context.go('/entrar'),
+              icon: const AppIcon(AppIcons.logIn),
             ),
           const SizedBox(width: 8),
         ],
