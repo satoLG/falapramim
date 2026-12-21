@@ -63,14 +63,17 @@ class _CardEditorSheetState extends ConsumerState<CardEditorSheet> {
   String _newImageType = 'image/jpeg';
   bool _saving = false;
 
-  // Recorte de fundo: a imagem de antes fica guardada para voltar atrás
-  // (nula quando a de antes era a já salva no card).
-  bool _cutting = false;
+  // Retoques da imagem (tirar fundo, desenho). A imagem de antes do
+  // primeiro retoque fica guardada para desfazer (nula quando era a já
+  // salva no card).
+  String? _touchBusy;
   bool _cut = false;
-  Uint8List? _beforeCut;
-  String _beforeCutType = 'image/jpeg';
-  ImageFit _beforeCutFit = ImageFit.cover;
-  String? _cutMessage;
+  bool _drawn = false;
+  bool _touched = false;
+  Uint8List? _original;
+  String _originalType = 'image/jpeg';
+  ImageFit _originalFit = ImageFit.cover;
+  String? _touchMessage;
 
   // Gravação de voz própria do card.
   CardAudioRecorder? _recorder;
@@ -170,50 +173,88 @@ class _CardEditorSheetState extends ConsumerState<CardEditorSheet> {
       _newImage = bytes;
       _newImageType = file.mimeType ?? 'image/jpeg';
       _cut = false;
-      _cutMessage = null;
+      _drawn = false;
+      _touched = false;
+      _touchMessage = null;
     });
   }
 
-  Future<void> _cutBackground() async {
+  Future<Uint8List?> _currentImage() async {
     final existingId = widget.card?.imageId;
-    final source = _newImage ??
+    return _newImage ??
         (existingId == null
             ? null
             : await ref.read(mediaBytesProvider(existingId).future));
-    if (source == null) return;
+  }
+
+  /// Aplica um retoque na imagem atual. [run] devolve a imagem nova e o
+  /// tipo, ou nulo com [failMessage].
+  Future<void> _touchUp({
+    required String busy,
+    required String failMessage,
+    required Future<({Uint8List bytes, String type})?> Function(Uint8List) run,
+    required void Function() onDone,
+  }) async {
+    final source = await _currentImage();
+    if (source == null || !mounted) return;
     setState(() {
-      _cutting = true;
-      _cutMessage = null;
+      _touchBusy = busy;
+      _touchMessage = null;
     });
-    Uint8List? result;
+    ({Uint8List bytes, String type})? result;
     try {
-      result = await BackgroundRemover.instance.remove(source);
+      result = await run(source);
     } catch (_) {
       result = null;
     }
     if (!mounted) return;
     setState(() {
-      _cutting = false;
+      _touchBusy = null;
       if (result == null) {
-        _cutMessage = 'Não deu para achar o objeto principal desta imagem.';
+        _touchMessage = failMessage;
         return;
       }
-      _beforeCut = _newImage;
-      _beforeCutType = _newImageType;
-      _beforeCutFit = _fit;
-      _newImage = result;
-      _newImageType = 'image/png';
-      // Sem fundo, o objeto aparece inteiro sobre a cor do card.
-      _fit = ImageFit.contain;
-      _cut = true;
+      if (!_touched) {
+        _original = _newImage;
+        _originalType = _newImageType;
+        _originalFit = _fit;
+        _touched = true;
+      }
+      _newImage = result.bytes;
+      _newImageType = result.type;
+      onDone();
     });
   }
 
-  void _undoCut() => setState(() {
-    _newImage = _beforeCut;
-    _newImageType = _beforeCutType;
-    _fit = _beforeCutFit;
+  Future<void> _cutBackground() => _touchUp(
+    busy: 'Tirando o fundo…',
+    failMessage: 'Não deu para achar o objeto principal desta imagem.',
+    run: (image) async {
+      final png = await BackgroundRemover.instance.remove(image);
+      return png == null ? null : (bytes: png, type: 'image/png');
+    },
+    onDone: () {
+      _cut = true;
+      // Sem fundo, o objeto aparece inteiro sobre a cor do card.
+      _fit = ImageFit.contain;
+    },
+  );
+
+  Future<void> _makeDrawing() => _touchUp(
+    busy: 'Desenhando…',
+    failMessage: 'Não deu para transformar esta imagem.',
+    run: BackgroundRemover.instance.toDrawing,
+    onDone: () => _drawn = true,
+  );
+
+  void _undoTouchUps() => setState(() {
+    _newImage = _original;
+    _newImageType = _originalType;
+    _fit = _originalFit;
     _cut = false;
+    _drawn = false;
+    _touched = false;
+    _touchMessage = null;
   });
 
   Future<void> _preview() {
@@ -320,15 +361,16 @@ class _CardEditorSheetState extends ConsumerState<CardEditorSheet> {
           if (hasImage)
             ValueListenableBuilder<bool>(
               valueListenable: BackgroundRemover.instance.available,
-              builder: (context, available, _) => available || _cut
-                  ? _CutRow(
-                      cutting: _cutting,
-                      cut: _cut,
-                      message: _cutMessage,
-                      onCut: _cutBackground,
-                      onUndo: _undoCut,
-                    )
-                  : const SizedBox.shrink(),
+              builder: (context, canCut, _) => _ImageTouchUps(
+                busy: _touchBusy,
+                message: _touchMessage,
+                // Recortar um desenho sai mal: depois do desenho, só desfazer.
+                onCut: canCut && !_cut && !_drawn ? _cutBackground : null,
+                onDraw: BackgroundRemover.instance.canDraw && !_drawn
+                    ? _makeDrawing
+                    : null,
+                onUndo: _touched ? _undoTouchUps : null,
+              ),
             ),
           if (hasImage) ...[
             SegmentedButton<ImageFit>(
@@ -538,55 +580,72 @@ class _AudioRow extends StatelessWidget {
   }
 }
 
-/// Botão de tirar o fundo da imagem (ou voltar à foto original).
-class _CutRow extends StatelessWidget {
-  const _CutRow({
-    required this.cutting,
-    required this.cut,
+/// Retoques da imagem: tirar o fundo, deixar com cara de desenho e
+/// desfazer. Só mostra o que está disponível neste aparelho.
+class _ImageTouchUps extends StatelessWidget {
+  const _ImageTouchUps({
+    required this.busy,
     required this.message,
     required this.onCut,
+    required this.onDraw,
     required this.onUndo,
   });
 
-  final bool cutting;
-  final bool cut;
+  final String? busy;
   final String? message;
-  final VoidCallback onCut;
-  final VoidCallback onUndo;
+  final VoidCallback? onCut;
+  final VoidCallback? onDraw;
+  final VoidCallback? onUndo;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final label = busy;
+    if (label == null && onCut == null && onDraw == null && onUndo == null) {
+      return const SizedBox.shrink();
+    }
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (cutting)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 10),
+          if (label != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
               child: Row(
                 children: [
-                  SizedBox.square(
+                  const SizedBox.square(
                     dimension: 18,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   ),
-                  SizedBox(width: 12),
-                  Text('Tirando o fundo…'),
+                  const SizedBox(width: 12),
+                  Text(label),
                 ],
               ),
             )
-          else if (cut)
-            TextButton.icon(
-              onPressed: onUndo,
-              icon: const AppIcon(AppIcons.undo, size: 20),
-              label: const Text('Voltar à foto com fundo'),
-            )
           else
-            TextButton.icon(
-              onPressed: onCut,
-              icon: const AppIcon(AppIcons.scissors, size: 20),
-              label: const Text('Tirar fundo'),
+            Wrap(
+              spacing: 4,
+              children: [
+                if (onCut != null)
+                  TextButton.icon(
+                    onPressed: onCut,
+                    icon: const AppIcon(AppIcons.scissors, size: 20),
+                    label: const Text('Tirar fundo'),
+                  ),
+                if (onDraw != null)
+                  TextButton.icon(
+                    onPressed: onDraw,
+                    icon: const AppIcon(AppIcons.pencil, size: 20),
+                    label: const Text('Desenho'),
+                  ),
+                if (onUndo != null)
+                  TextButton.icon(
+                    onPressed: onUndo,
+                    icon: const AppIcon(AppIcons.undo, size: 20),
+                    label: const Text('Desfazer'),
+                  ),
+              ],
             ),
           if (message != null)
             Text(

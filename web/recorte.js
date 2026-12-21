@@ -1,4 +1,5 @@
-// Recorte de fundo das imagens dos cards, feito no próprio aparelho.
+// Recorte de fundo e filtro "desenho" das imagens dos cards, feitos no
+// próprio aparelho.
 //
 // Os arquivos (motor ONNX Runtime e o modelo IS-Net, ~57 MB) baixam em
 // segundo plano quando a pessoa entra no app e ficam no cache
@@ -70,7 +71,8 @@ window.falaRecorte = (() => {
         if (!p) return;
         pending.delete(data.id);
         if (data.error) p.reject(new Error(data.error));
-        else p.resolve(data.png ? new Uint8Array(data.png) : null);
+        else if (!data.png) p.resolve(null);
+        else p.resolve(p.full ? { bytes: new Uint8Array(data.png), type: data.type } : new Uint8Array(data.png));
         scheduleIdle();
       });
       worker.addEventListener('error', (e) => {
@@ -104,5 +106,17 @@ window.falaRecorte = (() => {
     });
   }
 
-  return { supported, baixar, recortar };
+  // Filtro "desenho" (cores lisas, contorno de caneta, borda de adesivo
+  // se não tem fundo). Não precisa de download. Resolve com
+  // {bytes, type}: PNG se a imagem tem transparência, senão JPEG.
+  function desenhar(bytes, opts) {
+    const id = ++nextId;
+    const copy = bytes.slice().buffer;
+    return new Promise((resolve, reject) => {
+      pending.set(id, { resolve, reject, full: true });
+      getWorker().postMessage({ id, kind: 'desenho', bytes: copy, opts }, [copy]);
+    });
+  }
+
+  return { supported, baixar, recortar, desenhar };
 })();
