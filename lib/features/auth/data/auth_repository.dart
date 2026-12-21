@@ -2,15 +2,27 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/config/env.dart';
+
+/// Id de quem usa o app sem conta. As linhas criadas assim levam esse
+/// dono até a pessoa entrar com Google; no envio ele vira o id da conta.
+const localUserId = 'local';
 
 /// Quem está usando o app. `userId` nulo significa ninguém logado.
 abstract interface class AuthRepository {
   String? get userId;
   Stream<String?> get userChanges;
   bool get canSignOut;
+
+  /// Usando sem conta: tudo fica só neste aparelho, sem sincronizar.
+  bool get isGuest;
+
+  /// Começa a usar sem conta. Entrar com Google depois leva junto o que
+  /// foi feito aqui.
+  Future<void> continueAsGuest();
 
   /// Web: prepara o botão oficial do Google (que o app mostra com
   /// `googleWebButton`) e tenta entrar sem toque se a pessoa já estiver
@@ -34,16 +46,38 @@ abstract interface class AuthRepository {
 ///   numa janela do próprio Google, ou nem abre, se a pessoa já estiver
 ///   logada no Google neste navegador.
 final class SupabaseAuthRepository implements AuthRepository {
-  SupabaseAuthRepository(this._client);
+  SupabaseAuthRepository(this._client, this._prefs) {
+    // Entrou com Google: deixa de ser o modo sem conta. Os dados locais
+    // continuam e sobem para a conta (ver SyncController).
+    _client.auth.onAuthStateChange.listen((state) {
+      if (state.session != null && isGuest) {
+        unawaited(_prefs.remove(_guestKey));
+      }
+    }, onError: (Object _) {});
+  }
 
   final SupabaseClient _client;
+  final SharedPreferences _prefs;
   bool _googleReady = false;
   final _errors = StreamController<Object>.broadcast();
+  final _guestChanges = StreamController<void>.broadcast();
 
   static const _scopes = ['email', 'profile'];
+  static const _guestKey = 'sem_conta';
+
+  String? get _accountId => _client.auth.currentUser?.id;
 
   @override
-  String? get userId => _client.auth.currentUser?.id;
+  String? get userId => _accountId ?? (isGuest ? localUserId : null);
+
+  @override
+  bool get isGuest => _accountId == null && (_prefs.getBool(_guestKey) ?? false);
+
+  @override
+  Future<void> continueAsGuest() async {
+    await _prefs.setBool(_guestKey, true);
+    _guestChanges.add(null);
+  }
 
   /// Começa pelo usuário atual e segue as mudanças de sessão.
   ///
@@ -54,15 +88,31 @@ final class SupabaseAuthRepository implements AuthRepository {
   @override
   Stream<String?> get userChanges => _userChanges().distinct();
 
-  Stream<String?> _userChanges() async* {
-    yield userId;
-    yield* _client.auth.onAuthStateChange
-        .map((state) => state.session?.user.id)
-        .handleError((Object _) {});
+  Stream<String?> _userChanges() {
+    StreamSubscription<Object?>? auth;
+    StreamSubscription<void>? guest;
+    late final StreamController<String?> out;
+    out = StreamController<String?>(
+      onListen: () {
+        out.add(userId);
+        auth = _client.auth.onAuthStateChange.listen(
+          (state) => out.add(
+            state.session?.user.id ?? (isGuest ? localUserId : null),
+          ),
+          onError: (Object _) {},
+        );
+        guest = _guestChanges.stream.listen((_) => out.add(userId));
+      },
+      onCancel: () async {
+        await auth?.cancel();
+        await guest?.cancel();
+      },
+    );
+    return out.stream;
   }
 
   @override
-  bool get canSignOut => true;
+  bool get canSignOut => _accountId != null;
 
   @override
   Stream<Object> get signInErrors => _errors.stream;
@@ -157,7 +207,11 @@ final class SupabaseAuthRepository implements AuthRepository {
 
 /// Modo sem backend: um usuário fixo, sem login.
 final class LocalAuthRepository implements AuthRepository {
-  static const localUserId = 'local';
+  @override
+  bool get isGuest => false;
+
+  @override
+  Future<void> continueAsGuest() async {}
 
   @override
   String? get userId => localUserId;

@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:powersync/powersync.dart';
 
@@ -9,6 +10,8 @@ import '../../../../core/ui/motion.dart';
 /// Estado da sincronização com a nuvem, sempre visível e animado quando
 /// algo está acontecendo: gira enquanto envia ou baixa, pulsa enquanto
 /// conecta ou tenta de novo depois de um erro. Tocar explica o estado.
+///
+/// Sem conta, mostra a nuvem riscada e leva para entrar com Google.
 class SyncIndicator extends ConsumerWidget {
   const SyncIndicator({super.key});
 
@@ -16,6 +19,14 @@ class SyncIndicator extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final status = ref.watch(syncStatusProvider).value;
     final scheme = Theme.of(context).colorScheme;
+    ref.watch(userIdProvider);
+    if (ref.watch(authProvider).isGuest) {
+      return IconButton(
+        tooltip: 'Sem conta: só neste aparelho',
+        onPressed: () => context.push('/entrar'),
+        icon: AppIcon(AppIcons.cloudOff, size: 28, color: scheme.outline),
+      );
+    }
     final state = SyncState.of(status);
 
     final icon = switch (state) {

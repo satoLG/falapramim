@@ -1,4 +1,5 @@
 import 'package:powersync/powersync.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../features/audio/media_audio_player.dart';
@@ -58,7 +59,10 @@ final class AppServices {
     enterBootStage('banco local');
     final db = await openDatabase(withBackend: withBackend);
     final AuthRepository auth = supabase != null
-        ? SupabaseAuthRepository(supabase)
+        ? SupabaseAuthRepository(
+            supabase,
+            await SharedPreferences.getInstance(),
+          )
         : LocalAuthRepository();
 
     enterBootStage('arquivos');

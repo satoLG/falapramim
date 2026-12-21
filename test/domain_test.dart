@@ -69,6 +69,16 @@ void main() {
     expect(isPermanentUploadError(null), isFalse);
   });
 
+  test('o que foi feito sem conta sobe como da conta que entrou', () {
+    expect(
+      withOwner({'name': 'Casa', 'owner_id': 'local'}, 'u1'),
+      {'name': 'Casa', 'owner_id': 'u1'},
+    );
+    expect(withOwner({'owner_id': 'u2'}, 'u1'), {'owner_id': 'u2'});
+    expect(withOwner({'name': 'Casa'}, 'u1'), {'name': 'Casa'});
+    expect(withOwner(null, 'u1'), isNull);
+  });
+
   group('Símbolo e imagem', () {
     test('prancha guarda o símbolo; card preenche o topo por padrão', () {
       final board = Board.fromRow({'id': 'b', 'name': 'Casa', 'icon': 'house'});

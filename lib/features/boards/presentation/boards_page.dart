@@ -35,6 +35,7 @@ class BoardsPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final auth = ref.watch(authProvider);
+    ref.watch(userIdProvider); // redesenha ao entrar com Google ou sair
     final boards = ref.watch(boardsProvider);
     final scheme = Theme.of(context).colorScheme;
     // Passou da entrada: baixa em segundo plano o que o recorte de fundo

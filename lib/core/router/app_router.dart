@@ -22,7 +22,8 @@ GoRouter createRouter(AuthRepository auth) {
       if (state.matchedLocation == '/mascote') return null;
       final atLogin = state.matchedLocation == '/entrar';
       if (!signedIn) return atLogin ? null : '/entrar';
-      if (atLogin) return '/';
+      // Sem conta, a entrada abre para ligar uma conta do Google.
+      if (atLogin && !auth.isGuest) return '/';
       return null;
     },
     routes: [

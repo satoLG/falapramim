@@ -2,6 +2,8 @@ import 'package:logging/logging.dart';
 import 'package:powersync/powersync.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../auth/data/auth_repository.dart';
+
 final _log = Logger('sync');
 
 /// Entrega ao PowerSync o token da sessão do Supabase.
@@ -39,11 +41,12 @@ MutationUploader supabaseUploader(SupabaseClient client) {
     try {
       for (final op in tx.crud) {
         final table = client.from(op.table);
+        final data = withOwner(op.opData, client.auth.currentUser?.id);
         switch (op.op) {
           case UpdateType.put:
-            await table.upsert({...?op.opData, 'id': op.id});
+            await table.upsert({...?data, 'id': op.id});
           case UpdateType.patch:
-            await table.update(op.opData ?? const {}).eq('id', op.id);
+            await table.update(data ?? const {}).eq('id', op.id);
           case UpdateType.delete:
             await table.delete().eq('id', op.id);
         }
@@ -58,6 +61,14 @@ MutationUploader supabaseUploader(SupabaseClient client) {
       rethrow;
     }
   });
+}
+
+/// O que foi criado sem conta tem dono [localUserId]; ao subir, passa a
+/// ser da conta que entrou.
+Map<String, dynamic>? withOwner(Map<String, dynamic>? data, String? userId) {
+  if (data == null || userId == null) return data;
+  if (data['owner_id'] != localUserId) return data;
+  return {...data, 'owner_id': userId};
 }
 
 /// Códigos do Postgres que indicam erro de dados (22xxx), de restrição

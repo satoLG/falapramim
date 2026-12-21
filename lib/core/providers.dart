@@ -28,6 +28,11 @@ final databaseProvider = Provider<PowerSyncDatabase>(
   (_) => throw UnimplementedError(),
 );
 
+/// Quem usa o app agora (id da conta, [localUserId] sem conta, ou nulo).
+final userIdProvider = StreamProvider<String?>(
+  (ref) => ref.watch(authProvider).userChanges,
+);
+
 final boardsProvider = StreamProvider<List<Board>>(
   (ref) => ref.watch(boardsRepositoryProvider).watchBoards(),
 );
