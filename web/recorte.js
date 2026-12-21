@@ -1,4 +1,4 @@
-// Recorte de fundo e filtro "desenho" das imagens dos cards, feitos no
+// Recorte de fundo e filtro "aquarela" das imagens dos cards, feitos no
 // próprio aparelho.
 //
 // Os arquivos (motor ONNX Runtime e o modelo IS-Net, ~57 MB) baixam em
@@ -106,9 +106,9 @@ window.falaRecorte = (() => {
     });
   }
 
-  // Filtro "desenho" (cores lisas, contorno de caneta, borda de adesivo
-  // se não tem fundo). Não precisa de download. Resolve com
-  // {bytes, type}: PNG se a imagem tem transparência, senão JPEG.
+  // Filtro "aquarela" (tinta clara em camadas, bordas de pigmento, papel).
+  // Não precisa de download. Resolve com {bytes, type}: PNG se a imagem
+  // tem transparência, senão JPEG.
   function desenhar(bytes, opts) {
     const id = ++nextId;
     const copy = bytes.slice().buffer;

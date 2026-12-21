@@ -63,7 +63,7 @@ class _CardEditorSheetState extends ConsumerState<CardEditorSheet> {
   String _newImageType = 'image/jpeg';
   bool _saving = false;
 
-  // Retoques da imagem (tirar fundo, desenho). A imagem de antes do
+  // Retoques da imagem (tirar fundo, aquarela). A imagem de antes do
   // primeiro retoque fica guardada para desfazer (nula quando era a já
   // salva no card).
   String? _touchBusy;
@@ -241,7 +241,7 @@ class _CardEditorSheetState extends ConsumerState<CardEditorSheet> {
   );
 
   Future<void> _makeDrawing() => _touchUp(
-    busy: 'Desenhando…',
+    busy: 'Pintando…',
     failMessage: 'Não deu para transformar esta imagem.',
     run: BackgroundRemover.instance.toDrawing,
     onDone: () => _drawn = true,
@@ -364,7 +364,7 @@ class _CardEditorSheetState extends ConsumerState<CardEditorSheet> {
               builder: (context, canCut, _) => _ImageTouchUps(
                 busy: _touchBusy,
                 message: _touchMessage,
-                // Recortar um desenho sai mal: depois do desenho, só desfazer.
+                // Recortar uma aquarela sai mal: depois dela, só desfazer.
                 onCut: canCut && !_cut && !_drawn ? _cutBackground : null,
                 onDraw: BackgroundRemover.instance.canDraw && !_drawn
                     ? _makeDrawing
@@ -580,7 +580,7 @@ class _AudioRow extends StatelessWidget {
   }
 }
 
-/// Retoques da imagem: tirar o fundo, deixar com cara de desenho e
+/// Retoques da imagem: tirar o fundo, deixar com cara de aquarela e
 /// desfazer. Só mostra o que está disponível neste aparelho.
 class _ImageTouchUps extends StatelessWidget {
   const _ImageTouchUps({
@@ -636,8 +636,8 @@ class _ImageTouchUps extends StatelessWidget {
                 if (onDraw != null)
                   TextButton.icon(
                     onPressed: onDraw,
-                    icon: const AppIcon(AppIcons.pencil, size: 20),
-                    label: const Text('Desenho'),
+                    icon: const AppIcon(AppIcons.brush, size: 20),
+                    label: const Text('Aquarela'),
                   ),
                 if (onUndo != null)
                   TextButton.icon(

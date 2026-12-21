@@ -6,7 +6,7 @@ import 'background_remover_stub.dart'
     if (dart.library.js_interop) 'background_remover_web.dart'
     as impl;
 
-/// Tira o fundo de uma imagem e a deixa com cara de desenho, no próprio
+/// Tira o fundo de uma imagem e a deixa com cara de aquarela, no próprio
 /// aparelho, sem custo.
 ///
 /// Os arquivos do recorte (~57 MB) baixam em segundo plano depois que a
@@ -43,8 +43,8 @@ final class BackgroundRemover {
   /// dele; nulo se não achou nada.
   Future<Uint8List?> remove(Uint8List image) => impl.cutout(image);
 
-  /// Filtro "desenho" (cores chapadas e contorno; borda de adesivo se a
-  /// imagem não tem fundo). Não precisa de download: só do navegador.
+  /// Filtro "aquarela" (tinta clara em camadas, bordas de pigmento, papel).
+  /// Não precisa de download: só do navegador.
   bool get canDraw => impl.canDraw();
 
   Future<({Uint8List bytes, String type})?> toDrawing(Uint8List image) =>

@@ -1,4 +1,4 @@
-// Worker do recorte de fundo e do filtro de desenho (ver recorte.js).
+// Worker do recorte de fundo e do filtro de aquarela (ver recorte.js).
 // Entrada do IS-Net. Treinado a 1024; a 640 o recorte fica quase igual e
 // sai umas 2,6x mais rápido (o navegador usa um núcleo só).
 const SIZE = 640;
@@ -103,9 +103,11 @@ async function cut(base, bytes) {
 }
 
 // ---------------------------------------------------------------------------
-// Filtro "desenho": deixa a foto com cara de ilustração, sem modelo nenhum.
-// Cores lisas (filtro de Kuwahara + paleta curta), linha escura nos
-// contornos e, se a imagem já não tem fundo, borda de adesivo em volta.
+// Filtro "aquarela": deixa a foto com cara de pintura em aquarela, sem
+// modelo nenhum. Cores claras e transparentes, pigmento acumulado nas
+// bordas das manchas, variação de tinta e textura de papel, contorno
+// levemente tremido. Se a imagem não tem fundo, a borda fica irregular,
+// como tinta que acabou no papel.
 
 // Tabela de somas (integral) de um canal, para médias de janelas em O(1).
 function integral(src, w, h) {
@@ -177,56 +179,53 @@ function kuwahara(r, g, b, w, h, rad) {
   return [or, og, ob];
 }
 
-// Paleta curta por k-médias (numa amostra), como lápis de cor contados.
-function palette(r, g, b, alpha, n, k) {
-  const sample = [];
-  const step = Math.max(1, Math.floor(n / 6000));
-  for (let i = 0; i < n; i += step) if (alpha[i] > 128) sample.push(i);
-  if (sample.length < k) return null;
-  // Início k-means++ (sorteio fixo): cores distantes têm mais chance, então
-  // uma área pequena de cor forte (língua, botão) tende a ganhar a sua.
-  let seed = 12345;
-  const rand = () => ((seed = (seed * 1103515245 + 12345) >>> 0) / 4294967296);
-  const c = [];
-  const near = new Float32Array(sample.length).fill(Infinity);
-  let pick = sample[Math.floor(sample.length / 2)];
-  for (let j = 0; j < k; j++) {
-    c.push([r[pick], g[pick], b[pick]]);
-    let total = 0;
-    for (let t = 0; t < sample.length; t++) {
-      const i = sample[t];
-      const d = (r[i] - r[pick]) ** 2 + (g[i] - g[pick]) ** 2 + (b[i] - b[pick]) ** 2;
-      if (d < near[t]) near[t] = d;
-      total += near[t];
+// Ruído suave (value noise com oitavas), de 0 a 1, com semente fixa.
+function noise(w, h, cell, octaves, seed) {
+  const out = new Float32Array(w * h);
+  let amp = 1, total = 0;
+  for (let o = 0; o < octaves; o++) {
+    const c = Math.max(1, cell / 2 ** o);
+    const gw = Math.ceil(w / c) + 2, gh = Math.ceil(h / c) + 2;
+    const grid = new Float32Array(gw * gh);
+    let st = (seed + o * 7919) >>> 0;
+    for (let i = 0; i < grid.length; i++) {
+      st = (st * 1664525 + 1013904223) >>> 0;
+      grid[i] = st / 4294967296;
     }
-    let target = rand() * total;
-    for (let t = 0; t < sample.length; t++) {
-      target -= near[t];
-      if (target <= 0) { pick = sample[t]; break; }
-    }
-  }
-  for (let it = 0; it < 10; it++) {
-    const acc = c.map(() => [0, 0, 0, 0]);
-    for (const i of sample) {
-      let bj = 0, bd = Infinity;
-      for (let j = 0; j < k; j++) {
-        const d = (r[i] - c[j][0]) ** 2 + (g[i] - c[j][1]) ** 2 + (b[i] - c[j][2]) ** 2;
-        if (d < bd) { bd = d; bj = j; }
+    for (let y = 0; y < h; y++) {
+      const gy = y / c, y0 = Math.floor(gy);
+      let ty = gy - y0; ty = ty * ty * (3 - 2 * ty);
+      for (let x = 0; x < w; x++) {
+        const gx = x / c, x0 = Math.floor(gx);
+        let tx = gx - x0; tx = tx * tx * (3 - 2 * tx);
+        const a = grid[y0 * gw + x0], b2 = grid[y0 * gw + x0 + 1];
+        const c2 = grid[(y0 + 1) * gw + x0], d = grid[(y0 + 1) * gw + x0 + 1];
+        out[y * w + x] += amp * ((a + (b2 - a) * tx) * (1 - ty) + (c2 + (d - c2) * tx) * ty);
       }
-      const a = acc[bj];
-      a[0] += r[i]; a[1] += g[i]; a[2] += b[i]; a[3]++;
     }
-    for (let j = 0; j < k; j++) {
-      if (acc[j][3]) c[j] = [acc[j][0] / acc[j][3], acc[j][1] / acc[j][3], acc[j][2] / acc[j][3]];
-    }
+    total += amp;
+    amp *= 0.5;
   }
-  return c;
+  for (let i = 0; i < out.length; i++) out[i] /= total;
+  return out;
 }
 
-async function drawn(bytes, opts = {}) {
-  // Padrão escolhido comparando variações: paleta de 20 cores chapadas,
-  // manchinhas limpas e linha nas divisas.
-  const o0 = { rad: 5, passes: 3, mix: 1, k: 20, sat: 1.15, inkT: 9, inkK: 10, flat: 2, edgeT: 40, ...opts };
+// Amostra bilinear de um canal em (x, y) reais.
+function sample(src, w, h, x, y) {
+  x = Math.min(w - 1, Math.max(0, x));
+  y = Math.min(h - 1, Math.max(0, y));
+  const x0 = Math.floor(x), y0 = Math.floor(y);
+  const x1 = Math.min(w - 1, x0 + 1), y1 = Math.min(h - 1, y0 + 1);
+  const tx = x - x0, ty = y - y0;
+  const a = src[y0 * w + x0], b = src[y0 * w + x1], c = src[y1 * w + x0], d = src[y1 * w + x1];
+  return (a + (b - a) * tx) * (1 - ty) + (c + (d - c) * tx) * ty;
+}
+
+async function watercolor(bytes, opts = {}) {
+  const o0 = {
+    wobble: 3, light: 0.22, sat: 1.15, levels: 6, soft: 0.28, paperAt: 0.82,
+    edge: 0.9, blotch: 0.4, grain: 0.35, rim: 0.7, shrink: 3, floor: 0.22, ...opts,
+  };
   const image = await createImageBitmap(new Blob([bytes]));
   const scale = Math.min(1, 900 / Math.max(image.width, image.height));
   const w = Math.max(1, Math.round(image.width * scale));
@@ -235,158 +234,140 @@ async function drawn(bytes, opts = {}) {
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   ctx.drawImage(image, 0, 0, w, h);
   image.close();
-  const src = ctx.getImageData(0, 0, w, h);
-  const px = src.data;
+  const px = ctx.getImageData(0, 0, w, h).data;
   const n = w * h;
   let r = new Float32Array(n), g = new Float32Array(n), b = new Float32Array(n);
-  const alpha = new Float32Array(n);
+  let alpha = new Float32Array(n);
   let transparent = 0;
   for (let i = 0; i < n; i++) {
-    r[i] = px[i * 4]; g[i] = px[i * 4 + 1]; b[i] = px[i * 4 + 2];
-    alpha[i] = px[i * 4 + 3];
-    if (alpha[i] < 128) transparent++;
+    r[i] = px[i * 4] / 255; g[i] = px[i * 4 + 1] / 255; b[i] = px[i * 4 + 2] / 255;
+    alpha[i] = px[i * 4 + 3] / 255;
+    if (alpha[i] < 0.5) transparent++;
   }
   const cutout = transparent > n * 0.02;
+  const unit = Math.max(w, h) / 900;
 
-  const unit = Math.max(w, h) / 900; // escala dos traços
-  const rad = Math.max(2, Math.round(o0.rad * unit));
-  for (let p = 0; p < o0.passes; p++) {
-    [r, g, b] = kuwahara(r, g, b, w, h, Math.max(2, Math.round(rad * (p ? 0.6 : 1))));
-  }
-
-  // Cores mais vivas e puxadas para a paleta (mistura, para não ficar duro).
-  const pal = o0.mix > 0 ? palette(r, g, b, alpha, n, o0.k) : null;
-  let edge = null;
-  if (pal && o0.flat) {
-    // Cores chapadas: cada pixel vira uma cor da paleta, e manchinhas
-    // somem pela cor mais comum em volta (filtro de maioria).
-    let lab = new Uint8Array(n);
-    for (let i = 0; i < n; i++) {
-      let bj = 0, bd = Infinity;
-      for (let j = 0; j < pal.length; j++) {
-        const d = (r[i] - pal[j][0]) ** 2 + (g[i] - pal[j][1]) ** 2 + (b[i] - pal[j][2]) ** 2;
-        if (d < bd) { bd = d; bj = j; }
-      }
-      lab[i] = bj;
-    }
-    const mr = Math.max(2, Math.round(o0.flat * unit));
-    const cnt = new Uint16Array(pal.length);
-    for (let it = 0; it < 2; it++) {
-      const next = new Uint8Array(n);
-      for (let y = 0; y < h; y++) {
-        for (let x = 0; x < w; x++) {
-          cnt.fill(0);
-          for (let yy = Math.max(0, y - mr); yy <= Math.min(h - 1, y + mr); yy += 2) {
-            for (let xx = Math.max(0, x - mr); xx <= Math.min(w - 1, x + mr); xx += 2) cnt[lab[yy * w + xx]]++;
-          }
-          let bj = lab[y * w + x], bc = 0;
-          for (let j = 0; j < pal.length; j++) if (cnt[j] > bc) { bc = cnt[j]; bj = j; }
-          next[y * w + x] = bj;
-        }
-      }
-      lab = next;
-    }
-    const plum = pal.map((c) => 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]);
-    edge = new Float32Array(n);
+  // 1. Contorno tremido: desloca a amostragem com um ruído lento.
+  const amp = o0.wobble * unit;
+  if (amp > 0) {
+    const nx = noise(w, h, 40 * unit, 2, 11), ny = noise(w, h, 40 * unit, 2, 29);
+    const R = new Float32Array(n), G = new Float32Array(n), B = new Float32Array(n), A = new Float32Array(n);
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
         const i = y * w + x;
-        const c = pal[lab[i]];
-        r[i] = c[0]; g[i] = c[1]; b[i] = c[2];
-        const right = x + 1 < w ? lab[i + 1] : lab[i];
-        const down = y + 1 < h ? lab[i + w] : lab[i];
-        const dl = Math.max(Math.abs(plum[lab[i]] - plum[right]), Math.abs(plum[lab[i]] - plum[down]));
-        edge[i] = Math.min(1, Math.max(0, (dl - o0.edgeT) / 20));
+        const sx = x + (nx[i] - 0.5) * 2 * amp, sy = y + (ny[i] - 0.5) * 2 * amp;
+        R[i] = sample(r, w, h, sx, sy); G[i] = sample(g, w, h, sx, sy);
+        B[i] = sample(b, w, h, sx, sy); A[i] = sample(alpha, w, h, sx, sy);
       }
     }
-  }
-  for (let i = 0; i < n; i++) {
-    let cr = r[i], cg = g[i], cb = b[i];
-    if (pal && !o0.flat) {
-      let bj = 0, bd = Infinity;
-      for (let j = 0; j < pal.length; j++) {
-        const d = (cr - pal[j][0]) ** 2 + (cg - pal[j][1]) ** 2 + (cb - pal[j][2]) ** 2;
-        if (d < bd) { bd = d; bj = j; }
-      }
-      cr = cr * (1 - o0.mix) + pal[bj][0] * o0.mix;
-      cg = cg * (1 - o0.mix) + pal[bj][1] * o0.mix;
-      cb = cb * (1 - o0.mix) + pal[bj][2] * o0.mix;
-    }
-    const l = 0.299 * cr + 0.587 * cg + 0.114 * cb;
-    r[i] = l + (cr - l) * o0.sat;
-    g[i] = l + (cg - l) * o0.sat;
-    b[i] = l + (cb - l) * o0.sat;
+    r = R; g = G; b = B; alpha = A;
   }
 
-  // Linha de contorno: diferença de desfoques (lado escuro das bordas).
+  // 2. Abstração: pinta numa tela menor (Kuwahara) e amplia, o que dá
+  //    áreas lisas de tinta com transição suave.
+  {
+    const sw = Math.max(8, Math.round(w / o0.shrink)), sh = Math.max(8, Math.round(h / o0.shrink));
+    const small = new OffscreenCanvas(sw, sh);
+    const sctx = small.getContext('2d', { willReadFrequently: true });
+    const full = new ImageData(w, h);
+    for (let i = 0; i < n; i++) {
+      full.data[i * 4] = r[i] * 255; full.data[i * 4 + 1] = g[i] * 255;
+      full.data[i * 4 + 2] = b[i] * 255; full.data[i * 4 + 3] = 255;
+    }
+    const tmp = new OffscreenCanvas(w, h);
+    tmp.getContext('2d').putImageData(full, 0, 0);
+    sctx.drawImage(tmp, 0, 0, sw, sh);
+    const sp = sctx.getImageData(0, 0, sw, sh);
+    const m = sw * sh;
+    let sr = new Float32Array(m), sg = new Float32Array(m), sb = new Float32Array(m);
+    for (let i = 0; i < m; i++) { sr[i] = sp.data[i * 4]; sg[i] = sp.data[i * 4 + 1]; sb[i] = sp.data[i * 4 + 2]; }
+    [sr, sg, sb] = kuwahara(sr, sg, sb, sw, sh, 2);
+    for (let i = 0; i < m; i++) { sp.data[i * 4] = sr[i]; sp.data[i * 4 + 1] = sg[i]; sp.data[i * 4 + 2] = sb[i]; }
+    sctx.putImageData(sp, 0, 0);
+    const big = new OffscreenCanvas(w, h);
+    const bctx = big.getContext('2d', { willReadFrequently: true });
+    bctx.imageSmoothingQuality = 'high';
+    bctx.drawImage(small, 0, 0, w, h);
+    const bp = bctx.getImageData(0, 0, w, h).data;
+    for (let i = 0; i < n; i++) { r[i] = bp[i * 4] / 255; g[i] = bp[i * 4 + 1] / 255; b[i] = bp[i * 4 + 2] / 255; }
+  }
+
+  // 3. Camadas de tinta: o claro-escuro vira poucos tons, com passagem
+  //    curta entre eles; onde a camada muda, o pigmento acumula (borda).
   const lum = new Float32Array(n);
-  for (let i = 0; i < n; i++) lum[i] = 0.299 * r[i] + 0.587 * g[i] + 0.114 * b[i];
-  const s1 = Math.max(1, Math.round(unit));
-  const g1 = blur(lum, w, h, s1);
-  const g2 = blur(lum, w, h, s1 * 3);
-  const ink = new Float32Array(n);
+  const wash = new Float32Array(n);
+  const L = o0.levels;
   for (let i = 0; i < n; i++) {
-    const d = g2[i] - g1[i];
-    ink[i] = Math.min(1, Math.max(0, (d - o0.inkT) / o0.inkK));
+    const l = 0.299 * r[i] + 0.587 * g[i] + 0.114 * b[i];
+    lum[i] = l;
+    const x = l * L, f = x - Math.floor(x);
+    let t = (f - (0.5 - o0.soft)) / (2 * o0.soft);
+    t = Math.min(1, Math.max(0, t)); t = t * t * (3 - 2 * t);
+    wash[i] = Math.min(1, (Math.floor(x) + t) / L);
   }
-  if (edge) {
-    // Linha nas divisas entre cores bem diferentes, com a espessura do traço.
-    const thick = blur(edge, w, h, Math.max(1, Math.round(unit)));
-    for (let i = 0; i < n; i++) ink[i] = Math.max(ink[i] * 0.5, Math.min(1, thick[i] * 2.2));
+  const grad = new Float32Array(n);
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x;
+      const gx = wash[i + 1] - wash[i - 1], gy = wash[i + w] - wash[i - w];
+      grad[i] = Math.sqrt(gx * gx + gy * gy) * L;
+    }
+  }
+  // A borda escura fica do lado escuro da passagem, um pouco espalhada.
+  const edgeMap = blur(grad, w, h, Math.max(1, Math.round(unit)));
+  for (let i = 0; i < n; i++) {
+    const l = lum[i] || 1e-3;
+    // Aquarela quase nunca chega ao preto: as sombras sobem um pouco.
+    const q = o0.floor + (1 - o0.floor) * wash[i];
+    // Mantém o tom (cor) e troca o claro-escuro pelo da camada.
+    let cr = q + (r[i] - l) * o0.sat, cg = q + (g[i] - l) * o0.sat, cb = q + (b[i] - l) * o0.sat;
+    // Partes bem claras viram o branco do papel.
+    if (l > o0.paperAt) {
+      const t = Math.min(1, (l - o0.paperAt) / (1 - o0.paperAt) * 1.5);
+      cr += (1 - cr) * t; cg += (1 - cg) * t; cb += (1 - cb) * t;
+    }
+    r[i] = cr; g[i] = cg; b[i] = cb;
   }
 
-  // Borda de adesivo para imagem sem fundo: contorno escuro + margem branca.
-  const line = Math.max(2, Math.round(4 * unit));
-  const margin = cutout ? Math.max(4, Math.round(14 * unit)) : 0;
-  const W = w + 2 * margin, H = h + 2 * margin;
-  const out = new ImageData(W, H);
-  const o = out.data;
-  let solid = null, outlined = null, white = null;
+  // 4. Variação de tinta (manchas lentas) e grão do papel.
+  const blotch = noise(w, h, 70 * unit, 3, 101);
+  const grain = noise(w, h, 2.5 * unit, 2, 202);
+
+  // Borda irregular da figura recortada, com pigmento acumulado nela.
+  let rimMap = null;
   if (cutout) {
-    const big = new Float32Array(W * H);
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) big[(y + margin) * W + x + margin] = alpha[y * w + x] > 128 ? 1 : 0;
+    const ragged = noise(w, h, 12 * unit, 2, 303);
+    const soft2 = blur(alpha, w, h, Math.max(1, Math.round(2 * unit)));
+    for (let i = 0; i < n; i++) {
+      const v = soft2[i] + (ragged[i] - 0.5) * 0.5;
+      alpha[i] = Math.min(1, Math.max(0, (v - 0.35) / 0.3));
     }
-    solid = big;
-    const grow = (m, rr) => {
-      const bl = blur(m, W, H, rr);
-      const res = new Float32Array(W * H);
-      for (let i = 0; i < W * H; i++) res[i] = Math.min(1, bl[i] * 3);
-      return res;
-    };
-    outlined = grow(big, line);
-    white = grow(outlined.map((v) => (v > 0.5 ? 1 : 0)), margin - line);
+    const inner = blur(alpha, w, h, Math.max(2, Math.round(4 * unit)));
+    rimMap = new Float32Array(n);
+    for (let i = 0; i < n; i++) rimMap[i] = alpha[i] > 0 ? Math.max(0, alpha[i] - inner[i]) * 2 : 0;
   }
-  const DARK = [38, 34, 30];
-  for (let y = 0; y < H; y++) {
-    for (let x = 0; x < W; x++) {
-      const oi = y * W + x;
-      const sx = x - margin, sy = y - margin;
-      let cr = 255, cg = 255, cb = 255, ca = 0;
-      if (cutout) {
-        if (white[oi] > 0) { ca = white[oi] * 255; }
-        if (outlined[oi] > 0) {
-          const t = outlined[oi];
-          cr = cr + (DARK[0] - cr) * t; cg = cg + (DARK[1] - cg) * t; cb = cb + (DARK[2] - cb) * t;
-          ca = 255;
-        }
-      }
-      if (sx >= 0 && sy >= 0 && sx < w && sy < h) {
-        const i = sy * w + sx;
-        const a = cutout ? alpha[i] / 255 : 1;
-        if (a > 0) {
-          const k = 1 - 0.85 * ink[i];
-          const pr = Math.min(255, Math.max(0, r[i])) * k + DARK[0] * (1 - k);
-          const pg = Math.min(255, Math.max(0, g[i])) * k + DARK[1] * (1 - k);
-          const pb = Math.min(255, Math.max(0, b[i])) * k + DARK[2] * (1 - k);
-          cr = cr * (1 - a) + pr * a; cg = cg * (1 - a) + pg * a; cb = cb * (1 - a) + pb * a;
-          ca = Math.max(ca, a * 255);
-        }
-      }
-      o[oi * 4] = cr; o[oi * 4 + 1] = cg; o[oi * 4 + 2] = cb; o[oi * 4 + 3] = cutout ? ca : 255;
-    }
+
+  const out = new ImageData(w, h);
+  const od = out.data;
+  for (let i = 0; i < n; i++) {
+    // Densidade do pigmento (modelo de Bousseau): >1 escurece, <1 clareia.
+    let d = 1 + o0.edge * Math.min(1, edgeMap[i] * 1.5)
+      + o0.blotch * (blotch[i] - 0.5) * 2 * 0.5
+      + o0.grain * (grain[i] - 0.5) * 2 * 0.5 * (1.4 - lum[i]);
+    if (rimMap) d += o0.rim * Math.min(1, rimMap[i]);
+    let cr = r[i], cg = g[i], cb = b[i];
+    // Tinta transparente: o papel clareia tudo um pouco.
+    cr += (1 - cr) * o0.light; cg += (1 - cg) * o0.light; cb += (1 - cb) * o0.light;
+    const k = d - 1;
+    cr = cr - (cr - cr * cr) * k; cg = cg - (cg - cg * cg) * k; cb = cb - (cb - cb * cb) * k;
+    // Papel por baixo: leve textura também onde é claro.
+    const paper = 1 - (grain[i] - 0.5) * 0.04;
+    od[i * 4] = Math.min(255, Math.max(0, cr * paper * 255));
+    od[i * 4 + 1] = Math.min(255, Math.max(0, cg * paper * 255));
+    od[i * 4 + 2] = Math.min(255, Math.max(0, cb * paper * 255));
+    od[i * 4 + 3] = cutout ? alpha[i] * 255 : 255;
   }
-  const result = new OffscreenCanvas(W, H);
+  const result = new OffscreenCanvas(w, h);
   result.getContext('2d').putImageData(out, 0, 0);
   const blob = await result.convertToBlob(
     cutout ? { type: 'image/png' } : { type: 'image/jpeg', quality: 0.9 },
@@ -397,7 +378,7 @@ async function drawn(bytes, opts = {}) {
 self.addEventListener('message', async ({ data }) => {
   try {
     if (data.kind === 'desenho') {
-      const { bytes, type } = await drawn(data.bytes, data.opts);
+      const { bytes, type } = await watercolor(data.bytes, data.opts);
       self.postMessage({ id: data.id, png: bytes, type }, [bytes]);
       return;
     }
