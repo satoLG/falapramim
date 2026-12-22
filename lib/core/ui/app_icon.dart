@@ -37,7 +37,8 @@ enum AppIcons {
   scissors,
   undo,
   brush,
-  voice;
+  voice,
+  eye;
 
   String get asset => 'assets/icons/$name.svg';
 }
