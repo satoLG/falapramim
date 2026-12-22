@@ -2,9 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pranchas/features/audio/audio_format.dart';
 import 'package:pranchas/features/audio/speech_trim.dart';
-import 'package:pranchas/features/audio/trim_recording.dart';
 
 const rate = 16000;
 
@@ -57,79 +55,37 @@ void main() {
     });
   });
 
-  group('corte do silêncio', () {
-    test('começa 100 ms antes da fala, com entrada suave', () {
-      final trimmed = trimLeadingSilence(clip())!;
-      // 600 ms de silêncio - 100 ms de margem = 500 ms cortados.
-      expect(ms(trimmed.samples.length), inInclusiveRange(595, 605));
-      expect(trimmed.samples.first, 0);
+  group('onde o card começa a tocar', () {
+    test('100 ms antes da fala', () {
+      // 600 ms de silêncio - 100 ms de margem.
+      final start = speechStart(clip())!;
+      expect(start.inMilliseconds, inInclusiveRange(495, 505));
     });
 
-    test('fala logo no começo: não corta', () {
-      expect(trimLeadingSilence(clip(silenceMs: 120)), isNull);
+    test('fala logo no começo: toca do início', () {
+      expect(speechStart(clip(silenceMs: 120)), isNull);
+    });
+
+    test('sem fala clara: toca do início', () {
+      expect(speechStart(clip(speechMs: 0, silenceMs: 1000)), isNull);
     });
 
     test('margem ajustável', () {
-      final trimmed = trimLeadingSilence(
+      final start = speechStart(
         clip(),
         config: const SpeechTrimConfig(margin: Duration(milliseconds: 50)),
       )!;
-      expect(ms(trimmed.samples.length), inInclusiveRange(545, 555));
+      expect(start.inMilliseconds, inInclusiveRange(545, 555));
     });
-  });
 
-  group('WAV', () {
-    test('vai e volta sem perder amostras', () {
-      final original = clip(silenceMs: 50, speechMs: 50);
-      final back = decodeWav(encodeWav(original))!;
-      expect(back.sampleRate, rate);
-      expect(back.samples.length, original.samples.length);
-      for (var i = 0; i < back.samples.length; i += 97) {
-        expect(back.samples[i], closeTo(original.samples[i], 1 / 16000));
+    test('vale em 44,1 kHz também', () {
+      final c = clip();
+      final up = Float32List(c.samples.length * 441 ~/ 160);
+      for (var i = 0; i < up.length; i++) {
+        up[i] = c.samples[i * 160 ~/ 441];
       }
-    });
-
-    test('estéreo vira mono', () {
-      final bytes = encodeWav((samples: Float32List(4), sampleRate: rate));
-      final data = ByteData.sublistView(bytes);
-      data.setUint16(22, 2, Endian.little); // 2 canais, 2 quadros
-      data.setInt16(44, 16384, Endian.little);
-      data.setInt16(46, 0, Endian.little);
-      final mono = decodeWav(bytes)!;
-      expect(mono.samples.length, 2);
-      expect(mono.samples[0], closeTo(0.25, 1e-4));
-    });
-
-    test('outro formato não é lido como WAV', () {
-      expect(decodeWav(Uint8List.fromList(List.filled(64, 0xFF))), isNull);
-    });
-
-    test('reduz 48 kHz para 16 kHz', () {
-      final pcm = (samples: Float32List(48000), sampleRate: 48000);
-      final down = downsample(pcm, 16000);
-      expect(down.sampleRate, 16000);
-      expect(down.samples.length, 16000);
-    });
-  });
-
-  group('gravação do card', () {
-    test('WAV com silêncio no começo sai cortado', () async {
-      final bytes = encodeWav(clip(silenceMs: 800, speechMs: 400));
-      final out = await trimRecordingStart(bytes);
-      expect(sniffAudioMime(out), 'audio/wav');
-      final pcm = decodeWav(out)!;
-      // 800 - 100 de margem = 700 ms cortados; ficam 500 ms.
-      expect(ms(pcm.samples.length), inInclusiveRange(495, 505));
-    });
-
-    test('sem silêncio para tirar, volta o mesmo arquivo', () async {
-      final bytes = encodeWav(clip(silenceMs: 50));
-      expect(identical(await trimRecordingStart(bytes), bytes), isTrue);
-    });
-
-    test('formato que não dá para ler aqui volta como veio', () async {
-      final aac = Uint8List.fromList([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70]);
-      expect(identical(await trimRecordingStart(aac), aac), isTrue);
+      final start = speechStart((samples: up, sampleRate: 44100))!;
+      expect(start.inMilliseconds, inInclusiveRange(490, 510));
     });
   });
 }

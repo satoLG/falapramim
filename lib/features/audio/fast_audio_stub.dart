@@ -10,5 +10,7 @@ final class FastAudio {
 
   Future<void> play(String id, {Duration lead = Duration.zero}) async {}
 
+  void forget(String id) {}
+
   void stop() {}
 }

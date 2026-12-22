@@ -67,6 +67,15 @@ final class MediaAudioPlayer implements RecordedAudioPlayer {
     _fast.stop();
     await _player.stop();
     final mime = sniffAudioMime(bytes);
+    // Gravação nova (prévia no editor): no navegador toca pela Web Audio,
+    // já pulando o silêncio antes da fala, como vai tocar no card.
+    if (_fast.supported && mime != 'audio/mpeg') {
+      _fast.forget(_previewId);
+      if (await _fast.prepare(_previewId, bytes)) {
+        await _fast.play(_previewId, lead: leadIn);
+        return;
+      }
+    }
     final source = mime == 'audio/mpeg' ? withLeadingSilence(bytes, lead: leadIn)
         : bytes;
     await _player.play(BytesSource(source, mimeType: mime));
@@ -76,6 +85,8 @@ final class MediaAudioPlayer implements RecordedAudioPlayer {
         .firstWhere((s) => s != PlayerState.playing)
         .timeout(_maxLength, onTimeout: () => PlayerState.stopped);
   }
+
+  static const _previewId = '_preview';
 
   /// Nenhum áudio do app passa disso (gravação até 10 s; fala neural de
   /// textos longos um pouco mais).
