@@ -42,6 +42,8 @@ class BoardsPage extends ConsumerWidget {
     final scheme = Theme.of(context).colorScheme;
     // Com a trava do olhar, nada aqui cria, apaga ou muda sem segurar.
     final locked = ref.watch(gazeSettingsProvider.select((s) => s.lock));
+    final tracking = ref.watch(gazeSettingsProvider.select((s) => s.tracking));
+    final gap = ref.watch(gazeSettingsProvider.select((s) => s.gap));
     // Passou da entrada: baixa em segundo plano o que o recorte de fundo
     // das imagens precisa.
     BackgroundRemover.instance.prepareSoon();
@@ -50,27 +52,31 @@ class BoardsPage extends ConsumerWidget {
       appBar: AppBar(
         leadingWidth: mascotLeadingWidth,
         leading: const MascotSlot(),
+        // No rastreio ocular os botões crescem; o do tema sai para caber
+        // tudo na largura do iPhone.
         actions: [
-          if (Env.hasBackend) const SyncIndicator(),
-          const GazeButton(),
-          GuardedIconButton(
-            icon: AppIcons.voice,
-            tooltip: 'Voz',
-            onPressed: () => showVoiceSheet(context),
-          ),
-          if (!locked) const ThemeModeButton(),
-          if (auth.canSignOut)
+          ...gazeSpaced(tracking, [
+            if (Env.hasBackend) const SyncIndicator(),
+            const GazeButton(),
             GuardedIconButton(
-              icon: AppIcons.logOut,
-              tooltip: 'Sair',
-              onPressed: auth.signOut,
-            )
-          else if (auth.isGuest)
-            GuardedIconButton(
-              icon: AppIcons.logIn,
-              tooltip: 'Entrar',
-              onPressed: () => context.go('/entrar'),
+              icon: AppIcons.voice,
+              tooltip: 'Voz',
+              onPressed: () => showVoiceSheet(context),
             ),
+            if (!locked && !tracking) const ThemeModeButton(),
+            if (auth.canSignOut)
+              GuardedIconButton(
+                icon: AppIcons.logOut,
+                tooltip: 'Sair',
+                onPressed: auth.signOut,
+              )
+            else if (auth.isGuest)
+              GuardedIconButton(
+                icon: AppIcons.logIn,
+                tooltip: 'Entrar',
+                onPressed: () => context.go('/entrar'),
+              ),
+          ]),
           const SizedBox(width: 8),
         ],
       ),
@@ -104,10 +110,10 @@ class BoardsPage extends ConsumerWidget {
               )
             : GridView.builder(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
                   maxCrossAxisExtent: 260,
-                  mainAxisSpacing: 12,
-                  crossAxisSpacing: 12,
+                  mainAxisSpacing: gap,
+                  crossAxisSpacing: gap,
                   childAspectRatio: 1.4,
                 ),
                 itemCount: list.length,

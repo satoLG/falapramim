@@ -2,22 +2,23 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/theme_mode.dart';
 
-/// Ajustes para usar o app com o olhar (rastreamento ocular do iPhone e do
-/// iPad, rastreador externo, mouse). Ficam salvos só neste aparelho, porque
+/// Ajustes do rastreio ocular (Rastreamento Ocular do iPhone e do iPad,
+/// rastreador externo, mouse). Ficam salvos só neste aparelho, porque
 /// dependem de quem usa e de como.
 final class GazeSettings {
   const GazeSettings({
-    this.dwell = false,
+    this.tracking = false,
     this.dwellMs = defaultDwellMs,
     this.lock = false,
     this.spacing = minSpacing,
   });
 
-  /// O app fala o card quando o ponteiro para em cima dele por [dwellMs].
-  /// Só age com ponteiro que passa por cima sem tocar (mouse, rastreador
-  /// no iPad, Controle Ocular no Windows). No iPhone quem faz isso é a
-  /// Permanência do próprio sistema, que vira um toque comum.
-  final bool dwell;
+  /// Modo rastreio ocular: botões maiores e mais afastados, e o app fala o
+  /// card quando o ponteiro para em cima dele por [dwellMs]. A fala por
+  /// permanência do app só age com ponteiro que passa por cima sem tocar
+  /// (mouse, rastreador no iPad, Controle Ocular no Windows); no iPhone
+  /// quem faz isso é a Permanência do sistema, que vira um toque comum.
+  final bool tracking;
   final int dwellMs;
 
   /// Fora do modo de edição, os botões da barra só agem segurando
@@ -45,12 +46,12 @@ final class GazeSettings {
   double get gap => 12.0 * spacing;
 
   GazeSettings copyWith({
-    bool? dwell,
+    bool? tracking,
     int? dwellMs,
     bool? lock,
     int? spacing,
   }) => GazeSettings(
-    dwell: dwell ?? this.dwell,
+    tracking: tracking ?? this.tracking,
     dwellMs: (dwellMs ?? this.dwellMs).clamp(minDwellMs, maxDwellMs),
     lock: lock ?? this.lock,
     spacing: (spacing ?? this.spacing).clamp(minSpacing, maxSpacing),
@@ -58,7 +59,8 @@ final class GazeSettings {
 }
 
 class GazeSettingsController extends Notifier<GazeSettings> {
-  static const _dwell = 'gaze_dwell';
+  // Chave antiga mantida: o modo nasceu como "falar ao parar o olhar".
+  static const _tracking = 'gaze_dwell';
   static const _dwellMs = 'gaze_dwell_ms';
   static const _lock = 'gaze_lock';
   static const _spacing = 'gaze_spacing';
@@ -67,14 +69,14 @@ class GazeSettingsController extends Notifier<GazeSettings> {
   GazeSettings build() {
     final prefs = ref.watch(sharedPreferencesProvider);
     return const GazeSettings().copyWith(
-      dwell: prefs?.getBool(_dwell),
+      tracking: prefs?.getBool(_tracking),
       dwellMs: prefs?.getInt(_dwellMs),
       lock: prefs?.getBool(_lock),
       spacing: prefs?.getInt(_spacing),
     );
   }
 
-  void setDwell(bool on) => _apply(state.copyWith(dwell: on));
+  void setTracking(bool on) => _apply(state.copyWith(tracking: on));
   void setDwellMs(int ms) => _apply(state.copyWith(dwellMs: ms));
   void setLock(bool on) => _apply(state.copyWith(lock: on));
   void setSpacing(int value) => _apply(state.copyWith(spacing: value));
@@ -83,7 +85,7 @@ class GazeSettingsController extends Notifier<GazeSettings> {
     state = next;
     final prefs = ref.read(sharedPreferencesProvider);
     if (prefs == null) return;
-    prefs.setBool(_dwell, next.dwell);
+    prefs.setBool(_tracking, next.tracking);
     prefs.setInt(_dwellMs, next.dwellMs);
     prefs.setBool(_lock, next.lock);
     prefs.setInt(_spacing, next.spacing);

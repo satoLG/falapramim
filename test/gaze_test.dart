@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pranchas/core/providers.dart';
+import 'package:pranchas/core/theme/app_theme.dart';
 import 'package:pranchas/core/theme/theme_mode.dart';
 import 'package:pranchas/features/auth/data/auth_repository.dart';
 import 'package:pranchas/features/boards/domain/board.dart';
@@ -11,6 +12,7 @@ import 'package:pranchas/features/boards/presentation/board_page.dart';
 import 'package:pranchas/features/boards/presentation/boards_page.dart';
 import 'package:pranchas/features/boards/presentation/widgets/board_card_tile.dart';
 import 'package:pranchas/features/gaze/dwell.dart';
+import 'package:pranchas/features/gaze/gaze_controls.dart';
 import 'package:pranchas/features/gaze/gaze_settings.dart';
 import 'package:pranchas/features/speech/speech_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -209,7 +211,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byTooltip('Concluir'), findsOneWidget);
       // Já editando, os botões voltam a ser comuns.
-      expect(find.byTooltip('Olhar'), findsOneWidget);
+      expect(find.byTooltip('Grade'), findsOneWidget);
       semantics.dispose();
     });
 
@@ -258,10 +260,10 @@ void main() {
       addTearDown(container.dispose);
       final gaze = container.read(gazeSettingsProvider.notifier);
 
-      expect(container.read(gazeSettingsProvider).dwell, isFalse);
+      expect(container.read(gazeSettingsProvider).tracking, isFalse);
       expect(container.read(gazeSettingsProvider).lock, isFalse);
 
-      gaze.setDwell(true);
+      gaze.setTracking(true);
       gaze.setDwellMs(99999);
       gaze.setLock(true);
       gaze.setSpacing(0);
@@ -295,6 +297,98 @@ void main() {
         matchesSemantics(label: 'Água', isButton: true, hasTapAction: true),
       );
       semantics.dispose();
+    });
+  });
+
+  group('rastreio ocular', () {
+    // A mesma troca de tema que o app faz (app.dart).
+    Future<void> pumpPage(
+      WidgetTester tester,
+      Widget page,
+      Map<String, Object> prefs,
+    ) async {
+      tester.view.physicalSize = const Size(375 * 3, 667 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      final preferences = await prefsWith(prefs);
+      final tracking = preferences.getBool('gaze_dwell') ?? false;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(preferences),
+            authProvider.overrideWithValue(LocalAuthRepository()),
+            boardsProvider.overrideWith((_) => Stream.value([board])),
+            boardProvider('b1').overrideWith((_) => Stream.value(board)),
+            cardsProvider('b1').overrideWith((_) => Stream.value(cards)),
+            speechProvider.overrideWithValue(SpeechService(FakeTts())),
+          ],
+          child: MaterialApp(
+            theme: tracking
+                ? AppTheme.forGaze(AppTheme.light())
+                : AppTheme.light(),
+            home: page,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    double side(WidgetTester tester, String tooltip) =>
+        tester.getSize(find.byTooltip(tooltip)).shortestSide;
+
+    testWidgets('botões da barra ficam maiores', (tester) async {
+      await pumpPage(tester, const BoardPage(boardId: 'b1'), const {});
+      final normal = side(tester, 'Editar');
+      await pumpPage(tester, const BoardPage(boardId: 'b1'), {
+        'gaze_dwell': true,
+      });
+      expect(normal, lessThan(AppTheme.gazeButtonSize));
+      expect(side(tester, 'Editar'), AppTheme.gazeButtonSize);
+      expect(side(tester, 'Voltar'), AppTheme.gazeButtonSize);
+    });
+
+    testWidgets('travado, o botão de segurar também cresce', (tester) async {
+      await pumpPage(tester, const BoardPage(boardId: 'b1'), {
+        'gaze_dwell': true,
+        'gaze_lock': true,
+      });
+      for (final size
+          in tester
+              .widgetList<HoldToPress>(find.byType(HoldToPress))
+              .map((w) => w.size)) {
+        expect(size, AppTheme.gazeButtonSize);
+      }
+      expect(find.byType(HoldToPress), findsNWidgets(2));
+    });
+
+    testWidgets('barras cabem num iPhone pequeno', (tester) async {
+      await pumpPage(tester, const BoardsPage(), {'gaze_dwell': true});
+      expect(tester.takeException(), isNull);
+      expect(find.byTooltip('Tema escuro'), findsNothing);
+      expect(side(tester, 'Rastreio ocular'), AppTheme.gazeButtonSize);
+
+      await pumpPage(tester, const BoardPage(boardId: 'b1'), {
+        'gaze_dwell': true,
+      });
+      await tester.tap(find.byTooltip('Editar'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byTooltip('Concluir'), findsOneWidget);
+    });
+
+    testWidgets('o ajuste se chama Rastreio ocular', (tester) async {
+      await pumpPage(tester, const BoardsPage(), const {});
+      await tester.tap(find.byTooltip('Rastreio ocular'));
+      await tester.pumpAndSettle();
+      expect(find.text('Rastreio ocular'), findsOneWidget);
+      expect(find.text('Espaço entre cards'), findsOneWidget);
+      expect(find.byTooltip('Mais espaço entre cards'), findsOneWidget);
+      expect(find.text('Tempo'), findsNothing);
+
+      await tester.tap(find.text('Rastreio ocular'));
+      await tester.pumpAndSettle();
+      expect(find.text('Tempo'), findsOneWidget);
+      expect(find.byType(GazeSheet), findsOneWidget);
     });
   });
 }
