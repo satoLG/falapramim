@@ -112,7 +112,7 @@ class GazeSheet extends ConsumerWidget {
                     : null,
               ),
             _Stepper(
-              label: 'Espaço',
+              label: 'Espaço entre cards',
               value: '${settings.spacing}',
               onMinus: settings.spacing > GazeSettings.minSpacing
                   ? () => gaze.setSpacing(settings.spacing - 1)

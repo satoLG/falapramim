@@ -381,6 +381,8 @@ void main() {
       await tester.tap(find.byTooltip('Rastreio ocular'));
       await tester.pumpAndSettle();
       expect(find.text('Rastreio ocular'), findsOneWidget);
+      expect(find.text('Espaço entre cards'), findsOneWidget);
+      expect(find.byTooltip('Mais espaço entre cards'), findsOneWidget);
       expect(find.text('Tempo'), findsNothing);
 
       await tester.tap(find.text('Rastreio ocular'));
