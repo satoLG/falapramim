@@ -1,11 +1,11 @@
 import 'dart:async';
 import 'dart:collection';
 import 'dart:js_interop';
-import 'dart:js_interop_unsafe';
 import 'dart:typed_data';
 
 import 'package:web/web.dart' as web;
 
+import 'audio_session.dart';
 import 'speech_trim.dart';
 
 /// Toca áudios curtos no navegador pela Web Audio, já decodificados na
@@ -52,10 +52,7 @@ final class FastAudio {
       web.AudioContextOptions(latencyHint: 'interactive'.toJS),
     );
     // iPhone: sem isto a Web Audio fica muda com a chave do silencioso.
-    final session = web.window.navigator.getProperty<JSObject?>(
-      'audioSession'.toJS,
-    );
-    session?.setProperty('type'.toJS, 'playback'.toJS);
+    audioSession.forPlayback();
     return _ctx = ctx;
   }
 

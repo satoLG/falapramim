@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:record/record.dart';
 
 import 'audio_format.dart';
+import 'audio_session.dart';
 import 'read_recording.dart';
 
 /// Uma gravação pronta para salvar no card.
@@ -21,7 +22,22 @@ class CardAudioRecorder {
 
   /// Pede o microfone e começa. `false` se a pessoa negou o acesso.
   Future<bool> start() async {
-    if (!await _recorder.hasPermission()) return false;
+    // Safari: com a sessão só para tocar, o microfone não abre.
+    audioSession.startRecording();
+    try {
+      if (!await _recorder.hasPermission()) {
+        audioSession.endRecording();
+        return false;
+      }
+      await _begin();
+      return true;
+    } catch (_) {
+      audioSession.endRecording();
+      rethrow;
+    }
+  }
+
+  Future<void> _begin() async {
     final aac = !kIsWeb || await _recorder.isEncoderSupported(AudioEncoder.aacLc);
     await _recorder.start(
       aac
@@ -38,19 +54,29 @@ class CardAudioRecorder {
             ),
       path: await newRecordingPath(),
     );
-    return true;
   }
 
   /// Termina e devolve o áudio (nulo se nada foi gravado).
   Future<RecordedClip?> stop() async {
-    final path = await _recorder.stop();
+    final String? path;
+    try {
+      path = await _recorder.stop();
+    } finally {
+      audioSession.endRecording();
+    }
     if (path == null || path.isEmpty) return null;
     final bytes = await readRecording(path);
     if (bytes.isEmpty) return null;
     return (bytes: bytes, mimeType: sniffAudioMime(bytes));
   }
 
-  Future<void> cancel() => _recorder.cancel();
+  Future<void> cancel() async {
+    try {
+      await _recorder.cancel();
+    } finally {
+      audioSession.endRecording();
+    }
+  }
 
   Future<void> dispose() => _recorder.dispose();
 }
