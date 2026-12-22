@@ -60,6 +60,24 @@ falhar, conserte o código, não o teste.
   (voz + hash do texto) e reaproveita para qualquer pessoa: o Google só é
   chamado para texto novo.
 
+## Olhar (rastreamento ocular)
+
+- Ajustes em "Olhar" (ícone de olho), salvos por aparelho
+  (`lib/features/gaze`): permanência própria do app, tempo, espaço entre
+  os cards e trava de edição. Tudo desligado por padrão.
+- No iPhone e no iPad, o Rastreamento Ocular e o AssistiveTouch com
+  Permanência viram um toque comum: o card tem que funcionar só com isso.
+  Cada card tem rótulo e ação de toque na acessibilidade (o "Ajustar ao
+  item" usa); com algum ajuste do olhar ligado, a árvore de
+  acessibilidade fica sempre montada (no navegador ela não existe sem
+  isso).
+- A permanência do app só age com ponteiro que passa por cima (mouse,
+  rastreador no iPad, Windows). Depois de falar, só fala de novo quando o
+  ponteiro sai e volta, e ignora o toque da Permanência do sistema que
+  chega em seguida.
+- Com a trava, fora da edição, botões da barra só agem segurando
+  (`HoldToPress`) e somem os que criam ou apagam. Na edição, tudo normal.
+
 ## Web
 
 Em HTML, CSS ou JS de navegador (pasta `web/`), seguir a skill

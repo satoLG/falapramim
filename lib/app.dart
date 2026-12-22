@@ -8,6 +8,7 @@ import 'core/theme/app_theme.dart';
 import 'core/theme/theme_mode.dart';
 import 'core/ui/doodle_background.dart';
 import 'core/ui/mascot_help.dart';
+import 'features/gaze/gaze_controls.dart';
 
 class PranchasApp extends ConsumerStatefulWidget {
   const PranchasApp({super.key});
@@ -36,12 +37,14 @@ class _PranchasAppState extends ConsumerState<PranchasApp> {
       routerConfig: _router,
       // O balãozinho fica fora das rotas, por cima de tudo: parado no mesmo
       // lugar enquanto as telas trocam embaixo dele.
-      builder: (context, child) => Stack(
-        fit: StackFit.expand,
-        children: [
-          DoodleBackground(child: child ?? const SizedBox.shrink()),
-          MascotHost(router: _router),
-        ],
+      builder: (context, child) => GazeSemantics(
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            DoodleBackground(child: child ?? const SizedBox.shrink()),
+            MascotHost(router: _router),
+          ],
+        ),
       ),
     );
   }

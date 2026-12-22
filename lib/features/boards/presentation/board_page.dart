@@ -10,6 +10,9 @@ import '../../../core/ui/app_icon.dart';
 import '../../../core/ui/board_symbol.dart';
 import '../../../core/ui/mascot_help.dart';
 import '../../../core/ui/motion.dart';
+import '../../gaze/dwell.dart';
+import '../../gaze/gaze_controls.dart';
+import '../../gaze/gaze_settings.dart';
 import '../domain/board.dart';
 import 'widgets/board_card_tile.dart';
 import 'widgets/board_grid.dart';
@@ -77,7 +80,11 @@ class _BoardPageState extends ConsumerState<BoardPage> {
         title: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            IconButton(
+            // Fora da edição, com a trava ligada, voltar e editar só agem
+            // segurando: o olhar parado não sai da prancha nem edita.
+            _BarButton(
+              guarded: !_editing,
+              icon: AppIcons.arrowLeft,
               tooltip: 'Voltar',
               onPressed: () {
                 final navigator = Navigator.of(context);
@@ -87,7 +94,6 @@ class _BoardPageState extends ConsumerState<BoardPage> {
                   context.go('/');
                 }
               },
-              icon: const AppIcon(AppIcons.arrowLeft),
             ),
             if (board?.icon != null) ...[
               const SizedBox(width: 2),
@@ -109,6 +115,12 @@ class _BoardPageState extends ConsumerState<BoardPage> {
         ),
         actions: [
           if (Env.hasBackend && !_editing) const SyncIndicator(),
+          if (_editing)
+            IconButton(
+              tooltip: 'Olhar',
+              onPressed: () => showGazeSheet(context),
+              icon: const AppIcon(AppIcons.eye),
+            ),
           if (_editing && board != null)
             IconButton(
               tooltip: 'Grade',
@@ -122,10 +134,10 @@ class _BoardPageState extends ConsumerState<BoardPage> {
               onPressed: _finishEditing,
             )
           else
-            IconButton(
+            GuardedIconButton(
+              icon: AppIcons.pencil,
               tooltip: 'Editar',
               onPressed: () => _setEditing(true),
-              icon: const AppIcon(AppIcons.pencil),
             ),
           const SizedBox(width: 8),
         ],
@@ -155,6 +167,8 @@ class _BoardPageState extends ConsumerState<BoardPage> {
             );
           }
           final speech = ref.watch(speechProvider);
+          final gaze = ref.watch(gazeSettingsProvider);
+          final dwell = gaze.dwell && !_editing;
           if (!identical(list, _preloaded)) {
             _preloaded = list;
             // Decodifica os áudios já agora, para o toque soar na hora.
@@ -168,21 +182,28 @@ class _BoardPageState extends ConsumerState<BoardPage> {
               rows: board?.gridRows ?? Board.defaultRows,
               alignX: board?.alignX ?? GridAlign.center,
               alignY: board?.alignY ?? GridAlign.center,
+              gap: gaze.gap,
               // Cada card repinta sozinho (ondas de som, carregando
               // imagem), sem redesenhar a grade inteira.
               itemBuilder: (context, card) => RepaintBoundary(
                 key: ValueKey(card.id),
-                child: BoardCardTile(
-                card: card,
-                editing: _editing,
-                speaking: !_editing && speaking == card.id,
-                onTap: () => _editing
-                    ? showCardEditor(
-                        context,
-                        boardId: widget.boardId,
-                        card: card,
-                      )
-                    : speech.sayCard(card),
+                child: DwellTarget(
+                  enabled: dwell,
+                  duration: gaze.dwellTime,
+                  onActivate: () => _editing
+                      ? showCardEditor(
+                          context,
+                          boardId: widget.boardId,
+                          card: card,
+                        )
+                      : speech.sayCard(card),
+                  builder: (context, progress, onTap) => BoardCardTile(
+                    card: card,
+                    editing: _editing,
+                    speaking: !_editing && speaking == card.id,
+                    dwellProgress: dwell ? progress : null,
+                    onTap: onTap,
+                  ),
                 ),
               ),
             ),
@@ -191,6 +212,26 @@ class _BoardPageState extends ConsumerState<BoardPage> {
       ),
     );
   }
+}
+
+/// Botão da barra: com [guarded], respeita a trava do olhar.
+class _BarButton extends StatelessWidget {
+  const _BarButton({
+    required this.guarded,
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  final bool guarded;
+  final AppIcons icon;
+  final String tooltip;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => guarded
+      ? GuardedIconButton(icon: icon, tooltip: tooltip, onPressed: onPressed)
+      : IconButton(tooltip: tooltip, onPressed: onPressed, icon: AppIcon(icon));
 }
 
 /// Prancha vazia: um botão grande, no lugar onde o primeiro card vai ficar.

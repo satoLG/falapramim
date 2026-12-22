@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/providers.dart';
 import '../../../../core/ui/app_icon.dart';
 import '../../../../core/ui/motion.dart';
+import '../../../gaze/dwell.dart';
 import '../../domain/board_card.dart';
 
 /// Um card da prancha.
@@ -23,6 +24,7 @@ class BoardCardTile extends StatelessWidget {
     required this.onTap,
     this.editing = false,
     this.speaking = false,
+    this.dwellProgress,
   });
 
   final BoardCard card;
@@ -31,6 +33,9 @@ class BoardCardTile extends StatelessWidget {
 
   /// A fala deste card está tocando: borda destacada e ondas de som.
   final bool speaking;
+
+  /// Progresso da seleção por permanência (anel no meio do card).
+  final Animation<double>? dwellProgress;
 
   /// Fração da altura do card reservada para a palavra.
   static const labelFraction = 0.22;
@@ -60,9 +65,12 @@ class BoardCardTile extends StatelessWidget {
         ? Colors.white
         : const Color(0xFF1A1A1A);
 
+    // O rótulo e a ação de toque servem ao VoiceOver e ao "Ajustar ao item"
+    // do Rastreamento Ocular, que acha cada card pela acessibilidade.
     return Semantics(
       button: true,
       label: card.spokenText,
+      onTap: onTap,
       excludeSemantics: true,
       child: Card(
         color: background,
@@ -123,6 +131,19 @@ class BoardCardTile extends StatelessWidget {
                       SizedBox(height: padding),
                     ],
                   ),
+                  if (dwellProgress case final progress?)
+                    Positioned.fill(
+                      child: FractionallySizedBox(
+                        widthFactor: 0.6,
+                        heightFactor: 0.6,
+                        child: DwellRing(
+                          progress: progress,
+                          color: scheme.primary,
+                          strokeWidth: (height * 0.04).clamp(4.0, 12.0),
+                          backdrop: scheme.surface.withValues(alpha: 0.7),
+                        ),
+                      ),
+                    ),
                   if (editing)
                     Positioned(
                       top: 8,

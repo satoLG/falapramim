@@ -11,6 +11,7 @@ import '../../../../core/ui/mascot.dart';
 import '../../../../core/ui/mascot_help.dart';
 import '../../../../core/ui/motion.dart';
 import '../../../audio/card_audio_recorder.dart';
+import '../../../gaze/gaze_settings.dart';
 import '../../../images/background_remover.dart';
 import '../../../speech/speech_service.dart';
 import '../../domain/board.dart';
@@ -386,7 +387,7 @@ class _CardEditorSheetState extends ConsumerState<CardEditorSheet> {
           ],
           Text(
             _fit == ImageFit.cover
-                ? _sizeHint(context, board)
+                ? _sizeHint(context, board, ref.watch(gazeSettingsProvider).gap)
                 : 'A imagem aparece inteira, com sobra nas bordas.',
             style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 13),
           ),
@@ -450,7 +451,7 @@ class _CardEditorSheetState extends ConsumerState<CardEditorSheet> {
 
 /// Sugere o tamanho de foto que preenche o topo do card sem cortes,
 /// a partir da grade da prancha e da tela deste aparelho.
-String _sizeHint(BuildContext context, Board? board) {
+String _sizeHint(BuildContext context, Board? board, double gap) {
   final media = MediaQuery.of(context);
   final area = Size(
     media.size.width,
@@ -460,6 +461,7 @@ String _sizeHint(BuildContext context, Board? board) {
     area,
     board?.gridColumns ?? Board.defaultColumns,
     board?.gridRows ?? Board.defaultRows,
+    gap: gap,
   );
   final top = BoardCardTile.coverArea(cell);
   final ratio = top.width / top.height;

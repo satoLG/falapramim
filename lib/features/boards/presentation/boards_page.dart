@@ -10,6 +10,8 @@ import '../../../core/ui/mascot_help.dart';
 import '../../../core/ui/motion.dart';
 import '../../../core/ui/board_symbol.dart';
 import '../../images/background_remover.dart';
+import '../../gaze/gaze_controls.dart';
+import '../../gaze/gaze_settings.dart';
 import '../../speech/voice_sheet.dart';
 import '../domain/board.dart';
 import 'widgets/board_dialog.dart';
@@ -38,6 +40,8 @@ class BoardsPage extends ConsumerWidget {
     ref.watch(userIdProvider); // redesenha ao entrar com Google ou sair
     final boards = ref.watch(boardsProvider);
     final scheme = Theme.of(context).colorScheme;
+    // Com a trava do olhar, nada aqui cria, apaga ou muda sem segurar.
+    final locked = ref.watch(gazeSettingsProvider.select((s) => s.lock));
     // Passou da entrada: baixa em segundo plano o que o recorte de fundo
     // das imagens precisa.
     BackgroundRemover.instance.prepareSoon();
@@ -48,32 +52,35 @@ class BoardsPage extends ConsumerWidget {
         leading: const MascotSlot(),
         actions: [
           if (Env.hasBackend) const SyncIndicator(),
-          IconButton(
+          const GazeButton(),
+          GuardedIconButton(
+            icon: AppIcons.voice,
             tooltip: 'Voz',
             onPressed: () => showVoiceSheet(context),
-            icon: const AppIcon(AppIcons.voice),
           ),
-          const ThemeModeButton(),
+          if (!locked) const ThemeModeButton(),
           if (auth.canSignOut)
-            IconButton(
+            GuardedIconButton(
+              icon: AppIcons.logOut,
               tooltip: 'Sair',
               onPressed: auth.signOut,
-              icon: const AppIcon(AppIcons.logOut),
             )
           else if (auth.isGuest)
-            IconButton(
+            GuardedIconButton(
+              icon: AppIcons.logIn,
               tooltip: 'Entrar',
               onPressed: () => context.go('/entrar'),
-              icon: const AppIcon(AppIcons.logIn),
             ),
           const SizedBox(width: 8),
         ],
       ),
-      floatingActionButton: FloatingActionButton(
-        tooltip: 'Nova prancha',
-        onPressed: () => _create(context, ref),
-        child: const AppIcon(AppIcons.plus),
-      ),
+      floatingActionButton: locked
+          ? null
+          : FloatingActionButton(
+              tooltip: 'Nova prancha',
+              onPressed: () => _create(context, ref),
+              child: const AppIcon(AppIcons.plus),
+            ),
       body: boards.when(
         loading: () => GridView.builder(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
@@ -104,7 +111,8 @@ class BoardsPage extends ConsumerWidget {
                   childAspectRatio: 1.4,
                 ),
                 itemCount: list.length,
-                itemBuilder: (context, i) => _BoardTile(board: list[i]),
+                itemBuilder: (context, i) =>
+                    _BoardTile(board: list[i], locked: locked),
               ),
       ),
     );
@@ -112,9 +120,12 @@ class BoardsPage extends ConsumerWidget {
 }
 
 class _BoardTile extends ConsumerWidget {
-  const _BoardTile({required this.board});
+  const _BoardTile({required this.board, this.locked = false});
 
   final Board board;
+
+  /// Trava do olhar: sem o menu de opções (renomear, apagar).
+  final bool locked;
 
   Future<void> _options(BuildContext context, WidgetRef ref) async {
     final repo = ref.read(boardsRepositoryProvider);
@@ -174,7 +185,7 @@ class _BoardTile extends ConsumerWidget {
     return Card(
       child: InkWell(
         onTap: () => context.go('/prancha/${board.id}'),
-        onLongPress: () => _options(context, ref),
+        onLongPress: locked ? null : () => _options(context, ref),
         child: Stack(
           children: [
             if (board.icon != null)
@@ -201,18 +212,19 @@ class _BoardTile extends ConsumerWidget {
                 ),
               ),
             ),
-            Positioned(
-              top: 4,
-              right: 4,
-              child: IconButton(
-                tooltip: 'Opções',
-                onPressed: () => _options(context, ref),
-                icon: AppIcon(
-                  AppIcons.moreVertical,
-                  color: theme.colorScheme.onSurfaceVariant,
+            if (!locked)
+              Positioned(
+                top: 4,
+                right: 4,
+                child: IconButton(
+                  tooltip: 'Opções',
+                  onPressed: () => _options(context, ref),
+                  icon: AppIcon(
+                    AppIcons.moreVertical,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ),
-            ),
           ],
         ),
       ),
