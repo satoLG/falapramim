@@ -5,6 +5,7 @@ import 'package:record/record.dart';
 
 import 'audio_format.dart';
 import 'read_recording.dart';
+import 'trim_recording.dart';
 
 /// Uma gravação pronta para salvar no card.
 typedef RecordedClip = ({Uint8List bytes, String mimeType});
@@ -14,6 +15,9 @@ typedef RecordedClip = ({Uint8List bytes, String mimeType});
 /// Formato: AAC (m4a), que toca em qualquer aparelho, ~5 KB por segundo.
 /// Navegadores que não gravam AAC (Chrome, Firefox) gravam WAV mono de
 /// 16 kHz (~32 KB por segundo), que também toca em todos.
+///
+/// Ao terminar, o silêncio antes da fala sai ([trimRecordingStart]): o card
+/// toca já falando. Quando há corte, o áudio salvo é um WAV de 16 kHz.
 class CardAudioRecorder {
   static const maxDuration = Duration(seconds: 10);
 
@@ -45,8 +49,9 @@ class CardAudioRecorder {
   Future<RecordedClip?> stop() async {
     final path = await _recorder.stop();
     if (path == null || path.isEmpty) return null;
-    final bytes = await readRecording(path);
-    if (bytes.isEmpty) return null;
+    final recorded = await readRecording(path);
+    if (recorded.isEmpty) return null;
+    final bytes = await trimRecordingStart(recorded);
     return (bytes: bytes, mimeType: sniffAudioMime(bytes));
   }
 
