@@ -69,6 +69,7 @@ class _BoardPageState extends ConsumerState<BoardPage> {
   Widget build(BuildContext context) {
     final board = ref.watch(boardProvider(widget.boardId)).value;
     final cards = ref.watch(cardsProvider(widget.boardId));
+    final tracking = ref.watch(gazeSettingsProvider.select((s) => s.tracking));
     return Scaffold(
       appBar: AppBar(
         // O balãozinho fica no mesmo canto da tela inicial (por cima de
@@ -114,31 +115,27 @@ class _BoardPageState extends ConsumerState<BoardPage> {
           ],
         ),
         actions: [
-          if (Env.hasBackend && !_editing) const SyncIndicator(),
-          if (_editing)
-            IconButton(
-              tooltip: 'Olhar',
-              onPressed: () => showGazeSheet(context),
-              icon: const AppIcon(AppIcons.eye),
-            ),
-          if (_editing && board != null)
-            IconButton(
-              tooltip: 'Grade',
-              onPressed: () => showBoardLayoutSheet(context, board.id),
-              icon: const AppIcon(AppIcons.sliders),
-            ),
-          if (_editing)
-            FilledIconAction(
-              icon: AppIcons.check,
-              tooltip: 'Concluir',
-              onPressed: _finishEditing,
-            )
-          else
-            GuardedIconButton(
-              icon: AppIcons.pencil,
-              tooltip: 'Editar',
-              onPressed: () => _setEditing(true),
-            ),
+          ...gazeSpaced(tracking, [
+            if (Env.hasBackend && !_editing) const SyncIndicator(),
+            if (_editing && board != null)
+              IconButton(
+                tooltip: 'Grade',
+                onPressed: () => showBoardLayoutSheet(context, board.id),
+                icon: const AppIcon(AppIcons.sliders),
+              ),
+            if (_editing)
+              FilledIconAction(
+                icon: AppIcons.check,
+                tooltip: 'Concluir',
+                onPressed: _finishEditing,
+              )
+            else
+              GuardedIconButton(
+                icon: AppIcons.pencil,
+                tooltip: 'Editar',
+                onPressed: () => _setEditing(true),
+              ),
+          ]),
           const SizedBox(width: 8),
         ],
       ),
@@ -168,7 +165,7 @@ class _BoardPageState extends ConsumerState<BoardPage> {
           }
           final speech = ref.watch(speechProvider);
           final gaze = ref.watch(gazeSettingsProvider);
-          final dwell = gaze.dwell && !_editing;
+          final dwell = gaze.tracking && !_editing;
           if (!identical(list, _preloaded)) {
             _preloaded = list;
             // Decodifica os áudios já agora, para o toque soar na hora.

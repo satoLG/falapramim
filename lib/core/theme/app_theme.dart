@@ -8,6 +8,33 @@ abstract final class AppTheme {
   static ThemeData light() => _build(Brightness.light);
   static ThemeData dark() => _build(Brightness.dark);
 
+  /// Lado dos botões de ícone no rastreio ocular.
+  static const gazeButtonSize = 64.0;
+
+  /// Rastreio ocular: botões de ícone, botão flutuante e ícones da barra
+  /// maiores, para o olhar parar neles sem escorregar para o lado.
+  static ThemeData forGaze(ThemeData base) {
+    const icon = 32.0;
+    final bar = base.appBarTheme;
+    return base.copyWith(
+      appBarTheme: bar.copyWith(
+        iconTheme: bar.iconTheme?.copyWith(size: icon),
+        actionsIconTheme: bar.actionsIconTheme?.copyWith(size: icon),
+      ),
+      iconButtonTheme: IconButtonThemeData(
+        style: IconButton.styleFrom(
+          minimumSize: const Size.square(gazeButtonSize),
+          iconSize: icon,
+          padding: const EdgeInsets.all(14),
+        ),
+      ),
+      floatingActionButtonTheme: base.floatingActionButtonTheme.copyWith(
+        sizeConstraints: const BoxConstraints.tightFor(width: 88, height: 88),
+        iconSize: 40,
+      ),
+    );
+  }
+
   static ThemeData _build(Brightness brightness) {
     final mono = ColorScheme.fromSeed(
       seedColor: _seed,

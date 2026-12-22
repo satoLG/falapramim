@@ -30,14 +30,27 @@ class GuardedIconButton extends ConsumerWidget {
         icon: AppIcon(icon),
       );
     }
+    // Do tamanho dos outros botões de ícone (maior no rastreio ocular).
+    final side = Theme.of(context).iconButtonTheme.style?.minimumSize
+        ?.resolve(const {})
+        ?.height;
     return HoldToPress(
       label: tooltip,
       holdTime: GazeSettings.holdTime,
       onPressed: onPressed,
+      size: side ?? 48,
       child: AppIcon(icon),
     );
   }
 }
+
+/// Botões da barra: no rastreio ocular, com espaço entre eles.
+List<Widget> gazeSpaced(bool tracking, List<Widget> actions) => [
+  for (var i = 0; i < actions.length; i++) ...[
+    if (tracking && i > 0) const SizedBox(width: 12),
+    actions[i],
+  ],
+];
 
 /// Abre os ajustes do olhar.
 class GazeButton extends StatelessWidget {
@@ -46,7 +59,7 @@ class GazeButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => GuardedIconButton(
     icon: AppIcons.eye,
-    tooltip: 'Olhar',
+    tooltip: 'Rastreio ocular',
     onPressed: () => showGazeSheet(context),
   );
 }
@@ -79,11 +92,11 @@ class GazeSheet extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             SwitchListTile(
-              title: const Text('Falar ao parar o olhar'),
-              value: settings.dwell,
-              onChanged: gaze.setDwell,
+              title: const Text('Rastreio ocular'),
+              value: settings.tracking,
+              onChanged: gaze.setTracking,
             ),
-            if (settings.dwell)
+            if (settings.tracking)
               _Stepper(
                 label: 'Tempo',
                 value: '$seconds s',
@@ -203,7 +216,9 @@ class _GazeSemanticsState extends ConsumerState<GazeSemantics> {
 
   @override
   Widget build(BuildContext context) {
-    final on = ref.watch(gazeSettingsProvider.select((s) => s.dwell || s.lock));
+    final on = ref.watch(
+      gazeSettingsProvider.select((s) => s.tracking || s.lock),
+    );
     _sync(on);
     return widget.child;
   }

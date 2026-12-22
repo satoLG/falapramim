@@ -9,6 +9,7 @@ import 'core/theme/theme_mode.dart';
 import 'core/ui/doodle_background.dart';
 import 'core/ui/mascot_help.dart';
 import 'features/gaze/gaze_controls.dart';
+import 'features/gaze/gaze_settings.dart';
 
 class PranchasApp extends ConsumerStatefulWidget {
   const PranchasApp({super.key});
@@ -28,11 +29,12 @@ class _PranchasAppState extends ConsumerState<PranchasApp> {
 
   @override
   Widget build(BuildContext context) {
+    final gaze = ref.watch(gazeSettingsProvider.select((s) => s.tracking));
     return MaterialApp.router(
       title: 'Fala pra mim',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(),
-      darkTheme: AppTheme.dark(),
+      theme: gaze ? AppTheme.forGaze(AppTheme.light()) : AppTheme.light(),
+      darkTheme: gaze ? AppTheme.forGaze(AppTheme.dark()) : AppTheme.dark(),
       themeMode: ref.watch(themeModeProvider),
       routerConfig: _router,
       // O balãozinho fica fora das rotas, por cima de tudo: parado no mesmo

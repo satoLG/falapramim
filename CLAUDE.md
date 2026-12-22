@@ -60,17 +60,21 @@ falhar, conserte o código, não o teste.
   (voz + hash do texto) e reaproveita para qualquer pessoa: o Google só é
   chamado para texto novo.
 
-## Olhar (rastreamento ocular)
+## Rastreio ocular
 
-- Ajustes em "Olhar" (ícone de olho), salvos por aparelho
-  (`lib/features/gaze`): permanência própria do app, tempo, espaço entre
-  os cards e trava de edição. Tudo desligado por padrão.
+- Ajustes no ícone de olho da lista de pranchas, salvos por aparelho
+  (`lib/features/gaze`): o modo "Rastreio ocular" (com o tempo da
+  permanência), espaço entre os cards e trava de edição. Tudo desligado
+  por padrão. O nome visível do modo é sempre "Rastreio ocular".
+- Com o modo ligado, botões de ícone, ícones da barra e botão flutuante
+  crescem (`AppTheme.forGaze`, botões de 64) e os da barra ganham espaço
+  entre si (`gazeSpaced`). O botão do tema sai da barra para tudo caber
+  num iPhone de 375 de largura.
 - No iPhone e no iPad, o Rastreamento Ocular e o AssistiveTouch com
   Permanência viram um toque comum: o card tem que funcionar só com isso.
   Cada card tem rótulo e ação de toque na acessibilidade (o "Ajustar ao
-  item" usa); com algum ajuste do olhar ligado, a árvore de
-  acessibilidade fica sempre montada (no navegador ela não existe sem
-  isso).
+  item" usa); com o modo ou a trava ligados, a árvore de acessibilidade
+  fica sempre montada (no navegador ela não existe sem isso).
 - A permanência do app só age com ponteiro que passa por cima (mouse,
   rastreador no iPad, Windows). Depois de falar, só fala de novo quando o
   ponteiro sai e volta, e ignora o toque da Permanência do sistema que
