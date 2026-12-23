@@ -1,6 +1,6 @@
 import 'dart:async';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
@@ -189,10 +189,12 @@ class _CardEditorSheetState extends ConsumerState<CardEditorSheet> {
   }
 
   /// Aplica um retoque na imagem atual. [run] devolve a imagem nova e o
-  /// tipo, ou nulo com [failMessage].
+  /// tipo, ou nulo com [failMessage]. Se [run] der erro, a mensagem vem de
+  /// [errorMessage] (ou [failMessage], sem ele).
   Future<void> _touchUp({
     required String busy,
     required String failMessage,
+    String Function(Object error)? errorMessage,
     required Future<({Uint8List bytes, String type})?> Function(Uint8List) run,
     required void Function() onDone,
   }) async {
@@ -203,16 +205,20 @@ class _CardEditorSheetState extends ConsumerState<CardEditorSheet> {
       _touchMessage = null;
     });
     ({Uint8List bytes, String type})? result;
+    Object? error;
     try {
       result = await run(source);
-    } catch (_) {
-      result = null;
+    } catch (e) {
+      debugPrint('Retoque da imagem falhou: $e');
+      error = e;
     }
     if (!mounted) return;
     setState(() {
       _touchBusy = null;
       if (result == null) {
-        _touchMessage = failMessage;
+        _touchMessage = error == null
+            ? failMessage
+            : errorMessage?.call(error) ?? failMessage;
         return;
       }
       if (!_touched) {
@@ -230,6 +236,7 @@ class _CardEditorSheetState extends ConsumerState<CardEditorSheet> {
   Future<void> _cutBackground() => _touchUp(
     busy: 'Tirando o fundo…',
     failMessage: 'Não deu para achar o objeto principal desta imagem.',
+    errorMessage: cutErrorMessage,
     run: (image) async {
       final png = await BackgroundRemover.instance.remove(image);
       return png == null ? null : (bytes: png, type: 'image/png');
@@ -448,6 +455,14 @@ class _CardEditorSheetState extends ConsumerState<CardEditorSheet> {
     );
   }
 }
+
+/// Mensagem para um erro do recorte de fundo (diferente de "não achou o
+/// objeto"). O recorte marca com `memoria` quando faltou memória mesmo
+/// depois de tentar com a imagem menor.
+@visibleForTesting
+String cutErrorMessage(Object error) => error.toString().contains('memoria')
+    ? 'Faltou memória para tirar o fundo. Feche outras abas e tente de novo.'
+    : 'Não deu para tirar o fundo agora. Tente de novo.';
 
 /// Sugere o tamanho de foto que preenche o topo do card sem cortes,
 /// a partir da grade da prancha e da tela deste aparelho.

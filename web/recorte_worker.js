@@ -1,6 +1,7 @@
 // Worker do recorte de fundo e do filtro de aquarela (ver recorte.js).
 // Entrada do IS-Net. Treinado a 1024; a 640 o recorte fica quase igual e
-// sai umas 2,6x mais rápido (o navegador usa um núcleo só).
+// sai umas 2,6x mais rápido (o navegador usa um núcleo só). Se faltar
+// memória, recorte.js pede de novo com uma entrada menor.
 const SIZE = 640;
 
 let ort = null;
@@ -9,17 +10,76 @@ let sessionPromise = null;
 async function loadSession(base) {
   // Os arquivos já estão no cache 'fala-recorte-v2'; o service worker
   // entrega de lá, então isto funciona sem internet.
-  ort = await import(base + 'ort.wasm.min.mjs');
-  ort.env.wasm.numThreads = 1;
-  ort.env.wasm.proxy = false;
-  ort.env.wasm.wasmPaths = base;
-  return ort.InferenceSession.create(base + 'recorte-isnet-w8-640.onnx', {
-    executionProviders: ['wasm'],
-    graphOptimizationLevel: 'all',
-  });
+  try {
+    ort = await import(base + 'ort.wasm.min.mjs');
+    ort.env.wasm.numThreads = 1;
+    ort.env.wasm.proxy = false;
+    ort.env.wasm.wasmPaths = base;
+    return await ort.InferenceSession.create(base + 'recorte-isnet-w8-640.onnx', {
+      executionProviders: ['wasm'],
+      graphOptimizationLevel: 'all',
+      // Sem reserva de memória para as próximas rodadas: no iPhone o
+      // worker divide a memória com a aba inteira.
+      enableCpuMemArena: false,
+      enableMemPattern: false,
+    });
+  } catch (e) {
+    // Motor ou modelo que não abre (arquivo estragado no cache, por
+    // exemplo): recorte.js baixa tudo de novo.
+    throw new Error('modelo: ' + (e?.message || e));
+  }
 }
 
-async function cut(base, bytes) {
+// Partes ligadas da máscara (acima de metade), da maior para a menor.
+// Cada parte: área e caixa em volta, em pixels da máscara.
+function blobs(mask, size) {
+  const n = size * size;
+  const seen = new Uint8Array(n);
+  const stack = new Int32Array(n);
+  const found = [];
+  for (let start = 0; start < n; start++) {
+    if (seen[start] || mask[start] < 0.5) continue;
+    let top = 0, area = 0;
+    let x0 = size, y0 = size, x1 = -1, y1 = -1;
+    stack[top++] = start;
+    seen[start] = 1;
+    while (top) {
+      const i = stack[--top];
+      const x = i % size, y = (i - x) / size;
+      area++;
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (y < y0) y0 = y;
+      if (y > y1) y1 = y;
+      if (x > 0 && !seen[i - 1] && mask[i - 1] >= 0.5) { seen[i - 1] = 1; stack[top++] = i - 1; }
+      if (x < size - 1 && !seen[i + 1] && mask[i + 1] >= 0.5) { seen[i + 1] = 1; stack[top++] = i + 1; }
+      if (y > 0 && !seen[i - size] && mask[i - size] >= 0.5) { seen[i - size] = 1; stack[top++] = i - size; }
+      if (y < size - 1 && !seen[i + size] && mask[i + size] >= 0.5) { seen[i + size] = 1; stack[top++] = i + size; }
+    }
+    found.push({ area, x0, y0, x1, y1 });
+  }
+  return found.sort((a, b) => b.area - a.area);
+}
+
+// Caixa do objeto principal na máscara, ou null se não há um. Junta a
+// maior parte com as que têm pelo menos 15% do tamanho dela (a mão
+// segurando um brinquedo, um pé separado do corpo) e ignora pontinhos.
+function mainBox(mask, size) {
+  const parts = blobs(mask, size);
+  // Nada, ou só um pedacinho (foto sem um objeto principal, como uma pilha
+  // de frutas): melhor dizer que não achou.
+  if (!parts.length || parts[0].area < size * size * 0.01) return null;
+  const min = parts[0].area * 0.15;
+  let x0 = size, y0 = size, x1 = -1, y1 = -1;
+  for (const p of parts) {
+    if (p.area < min) break;
+    x0 = Math.min(x0, p.x0); y0 = Math.min(y0, p.y0);
+    x1 = Math.max(x1, p.x1); y1 = Math.max(y1, p.y1);
+  }
+  return { x0, y0, x1, y1 };
+}
+
+async function cut(base, bytes, size = SIZE) {
   sessionPromise ??= loadSession(base);
   let session;
   try {
@@ -29,25 +89,33 @@ async function cut(base, bytes) {
     throw e;
   }
   const image = await createImageBitmap(new Blob([bytes]));
+  try {
+    return await cutImage(session, image, size);
+  } finally {
+    image.close();
+  }
+}
 
-  // Entrada: SIZE x SIZE, RGB em [-0.5, 0.5], canais separados.
-  const input = new OffscreenCanvas(SIZE, SIZE);
+async function cutImage(session, image, size) {
+  // Entrada: size x size, RGB em [-0.5, 0.5], canais separados.
+  const input = new OffscreenCanvas(size, size);
   const ictx = input.getContext('2d', { willReadFrequently: true });
-  ictx.drawImage(image, 0, 0, SIZE, SIZE);
-  const px = ictx.getImageData(0, 0, SIZE, SIZE).data;
-  const n = SIZE * SIZE;
+  ictx.drawImage(image, 0, 0, size, size);
+  const px = ictx.getImageData(0, 0, size, size).data;
+  const n = size * size;
   const data = new Float32Array(3 * n);
   for (let i = 0; i < n; i++) {
     data[i] = px[i * 4] / 255 - 0.5;
     data[n + i] = px[i * 4 + 1] / 255 - 0.5;
     data[2 * n + i] = px[i * 4 + 2] / 255 - 0.5;
   }
-  const outputs = await session.run({
-    [session.inputNames[0]]: new ort.Tensor('float32', data, [1, 3, SIZE, SIZE]),
-  });
+  const outputs = await session.run(
+    { [session.inputNames[0]]: new ort.Tensor('float32', data, [1, 3, size, size]) },
+    [session.outputNames[0]],
+  );
   const out = outputs[session.outputNames[0]].data;
 
-  // Máscara normalizada no canal alfa.
+  // Máscara normalizada de 0 a 1.
   let lo = Infinity;
   let hi = -Infinity;
   for (let i = 0; i < n; i++) {
@@ -55,49 +123,47 @@ async function cut(base, bytes) {
     if (out[i] > hi) hi = out[i];
   }
   const range = hi - lo || 1;
-  const mask = new ImageData(SIZE, SIZE);
+  const m = new Float32Array(n);
+  for (let i = 0; i < n; i++) m[i] = (out[i] - lo) / range;
+
+  const box = mainBox(m, size);
+  if (!box) return null;
+
+  // Alfa da máscara, sem o véu fraco que o modelo deixa no fundo.
+  const mask = new ImageData(size, size);
   for (let i = 0; i < n; i++) {
-    mask.data[i * 4 + 3] = ((out[i] - lo) / range) * 255;
+    mask.data[i * 4 + 3] = Math.min(1, Math.max(0, (m[i] - 0.08) / 0.92)) * 255;
   }
-  const maskCanvas = new OffscreenCanvas(SIZE, SIZE);
+  const maskCanvas = new OffscreenCanvas(size, size);
   maskCanvas.getContext('2d').putImageData(mask, 0, 0);
 
-  // Imagem no tamanho original (até 1024 no lado maior), só onde a máscara deixa.
-  const scale = Math.min(1, 1024 / Math.max(image.width, image.height));
-  const w = Math.round(image.width * scale);
-  const h = Math.round(image.height * scale);
-  const full = new OffscreenCanvas(w, h);
-  const fctx = full.getContext('2d', { willReadFrequently: true });
-  fctx.drawImage(maskCanvas, 0, 0, w, h);
-  fctx.globalCompositeOperation = 'source-in';
-  fctx.drawImage(image, 0, 0, w, h);
-  image.close();
+  // Corta em volta do objeto, com uma folga pequena: o card mostra a
+  // imagem inteira (sem cortar), então quanto mais justo o recorte, maior
+  // o objeto aparece.
+  const iw = image.width;
+  const ih = image.height;
+  const sx = iw / size;
+  const sy = ih / size;
+  let cx0 = box.x0 * sx, cy0 = box.y0 * sy;
+  let cx1 = (box.x1 + 1) * sx, cy1 = (box.y1 + 1) * sy;
+  const pad = Math.max(2 * Math.max(sx, sy), 0.02 * Math.max(cx1 - cx0, cy1 - cy0));
+  cx0 = Math.max(0, Math.floor(cx0 - pad));
+  cy0 = Math.max(0, Math.floor(cy0 - pad));
+  cx1 = Math.min(iw, Math.ceil(cx1 + pad));
+  cy1 = Math.min(ih, Math.ceil(cy1 + pad));
+  const bw = cx1 - cx0;
+  const bh = cy1 - cy0;
 
-  // Corta em volta do objeto, com uma folga.
-  const alpha = fctx.getImageData(0, 0, w, h).data;
-  let x0 = w, y0 = h, x1 = -1, y1 = -1;
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      if (alpha[(y * w + x) * 4 + 3] > 40) {
-        if (x < x0) x0 = x;
-        if (x > x1) x1 = x;
-        if (y < y0) y0 = y;
-        if (y > y1) y1 = y;
-      }
-    }
-  }
-  // Nada, ou só um pedacinho (foto sem um objeto principal, como uma pilha
-  // de frutas): melhor dizer que não achou.
-  if (x1 < 0 || (x1 - x0 + 1) * (y1 - y0 + 1) < w * h * 0.03) return null;
-  const pad = Math.round(0.04 * Math.max(x1 - x0, y1 - y0));
-  x0 = Math.max(0, x0 - pad);
-  y0 = Math.max(0, y0 - pad);
-  x1 = Math.min(w - 1, x1 + pad);
-  y1 = Math.min(h - 1, y1 + pad);
-  const cw = x1 - x0 + 1;
-  const ch = y1 - y0 + 1;
-  const crop = new OffscreenCanvas(cw, ch);
-  crop.getContext('2d').drawImage(full, x0, y0, cw, ch, 0, 0, cw, ch);
+  // Saída com até 1024 no lado maior.
+  const scale = Math.min(1, 1024 / Math.max(bw, bh));
+  const ow = Math.max(1, Math.round(bw * scale));
+  const oh = Math.max(1, Math.round(bh * scale));
+  const crop = new OffscreenCanvas(ow, oh);
+  const cctx = crop.getContext('2d');
+  cctx.imageSmoothingQuality = 'high';
+  cctx.drawImage(maskCanvas, cx0 / sx, cy0 / sy, bw / sx, bh / sy, 0, 0, ow, oh);
+  cctx.globalCompositeOperation = 'source-in';
+  cctx.drawImage(image, cx0, cy0, bw, bh, 0, 0, ow, oh);
   const png = await crop.convertToBlob({ type: 'image/png' });
   return png.arrayBuffer();
 }
@@ -382,7 +448,7 @@ self.addEventListener('message', async ({ data }) => {
       self.postMessage({ id: data.id, png: bytes, type }, [bytes]);
       return;
     }
-    const png = await cut(data.base, data.bytes);
+    const png = await cut(data.base, data.bytes, data.size);
     self.postMessage({ id: data.id, png, type: 'image/png' }, png ? [png] : []);
   } catch (e) {
     self.postMessage({ id: data.id, error: String(e?.message || e) });
