@@ -3,11 +3,11 @@
 //
 // Os arquivos (motor ONNX Runtime e o modelo IS-Net, ~57 MB) baixam em
 // segundo plano quando a pessoa entra no app e ficam no cache
-// 'fala-recorte-v2', de onde o service worker os entrega (também sem
+// 'fala-recorte-v3', de onde o service worker os entrega (também sem
 // internet). Só com tudo baixado o app mostra a opção. O recorte roda num
 // worker (recorte_worker.js), sem travar a tela.
 window.falaRecorte = (() => {
-  const CACHE = 'fala-recorte-v2';
+  const CACHE = 'fala-recorte-v3';
   const BASE = new URL('ai/', document.baseURI).href;
   const FILES = [
     'ort.wasm.min.mjs',

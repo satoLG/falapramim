@@ -8,7 +8,7 @@ let ort = null;
 let sessionPromise = null;
 
 async function loadSession(base) {
-  // Os arquivos já estão no cache 'fala-recorte-v2'; o service worker
+  // Os arquivos já estão no cache 'fala-recorte-v3'; o service worker
   // entrega de lá, então isto funciona sem internet.
   try {
     ort = await import(base + 'ort.wasm.min.mjs');
