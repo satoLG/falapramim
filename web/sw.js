@@ -84,12 +84,12 @@ self.addEventListener('fetch', (event) => {
   }
   if (url.origin !== self.location.origin) return;
   // Motor e modelo do recorte de fundo (ai/): o recorte.js baixa para o
-  // cache 'fala-recorte-v2' e daqui saem dele, sem guardar outra cópia de
+  // cache 'fala-recorte-v3' e daqui saem dele, sem guardar outra cópia de
   // ~57 MB no cache do app.
   if (url.pathname.includes('/ai/')) {
     event.respondWith(
       (async () => {
-        const cache = await caches.open('fala-recorte-v2');
+        const cache = await caches.open('fala-recorte-v3');
         return (await cache.match(request.url)) ?? fetch(request);
       })(),
     );

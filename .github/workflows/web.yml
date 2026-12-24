@@ -79,6 +79,16 @@ jobs:
             "71aef04959c5c1b6de461b6538e2058e306610034a85aad2742d0c7fd4533fe4  ort-wasm-simd-threaded.wasm" \
             "e4b8b6d7709ea986c027f52aeb03c05ca7e68553a28da8711a72304ae26f5cb8  recorte-isnet-w8-640.onnx" \
             | sha256sum -c -
+          # O motor pede de saída 4 GB de memória compartilhada (o máximo do
+          # WebAssembly). O WebKit do iPhone (Safari, Chrome e qualquer outro
+          # navegador lá) recusa reservar tanto e o recorte falha com "Out of
+          # memory" (bugs.webkit.org 255103 e 250569). O recorte usa uns
+          # 240 MB, então o teto vira 512 MB.
+          sed -i \
+            -e 's/new WebAssembly.Memory({initial:256,maximum:65536,shared:!0})/new WebAssembly.Memory({initial:256,maximum:8192,shared:!0})/' \
+            -e 's/function wb(){return 4294901760}/function wb(){return 536870912}/' \
+            ort-wasm-simd-threaded.mjs
+          echo "a3c4dbe4bd5ca63099c69c15e7328411c2e001eb727b930e75921f771f74c27d  ort-wasm-simd-threaded.mjs" | sha256sum -c -
 
       # Rotas são por hash (#/), mas um 404.html evita página em branco
       # se alguém abrir um caminho direto.
