@@ -63,26 +63,50 @@ window.falaRecorte = (() => {
   function getWorker() {
     clearTimeout(idleTimer);
     if (!worker) {
-      worker = new Worker(new URL('recorte_worker.js', document.baseURI), {
+      const w = (worker = new Worker(new URL('recorte_worker.js', document.baseURI), {
         type: 'module',
-      });
-      worker.addEventListener('message', ({ data }) => {
+      }));
+      w.addEventListener('message', ({ data }) => {
         const p = pending.get(data.id);
         if (!p) return;
         pending.delete(data.id);
+        clearTimeout(p.timer);
         if (data.error) p.reject(new Error(data.error));
         else if (!data.png) p.resolve(null);
         else p.resolve(p.full ? { bytes: new Uint8Array(data.png), type: data.type } : new Uint8Array(data.png));
         scheduleIdle();
       });
-      worker.addEventListener('error', (e) => {
-        for (const p of pending.values()) p.reject(new Error(e.message || 'worker'));
-        pending.clear();
-        worker?.terminate();
-        worker = null;
+      w.addEventListener('error', (e) => {
+        e.preventDefault();
+        fail(w, e.message || 'worker');
       });
+      w.addEventListener('messageerror', () => fail(w, 'worker'));
     }
     return worker;
+  }
+
+  // Rejeita o que esperava por este worker e solta ele.
+  function fail(w, message) {
+    for (const [id, p] of pending) {
+      if (p.worker !== w) continue;
+      clearTimeout(p.timer);
+      pending.delete(id);
+      p.reject(new Error(message));
+    }
+    w.terminate();
+    if (worker === w) worker = null;
+  }
+
+  function pedir(message, transfer, full = false) {
+    const id = ++nextId;
+    const w = getWorker();
+    return new Promise((resolve, reject) => {
+      // No iPhone, um worker sem memória pode morrer sem avisar: não deixa
+      // a tela esperando para sempre.
+      const timer = setTimeout(() => fail(w, 'memoria: sem resposta'), 120_000);
+      pending.set(id, { resolve, reject, full, worker: w, timer });
+      w.postMessage({ id, ...message }, transfer);
+    });
   }
 
   // O modelo ocupa bastante memória: solta o worker depois de um tempo sem uso.
@@ -95,27 +119,48 @@ window.falaRecorte = (() => {
     }, 90_000);
   }
 
+  const isMemory = (e) => /memoria|memory|allocat|grow|range ?error|out of bounds|aborted/i.test(String(e?.message || e));
+
   // Devolve um PNG só com o objeto principal (fundo transparente, cortado
-  // em volta dele), ou null se não achou nada.
-  function recortar(bytes) {
-    const id = ++nextId;
-    const copy = bytes.slice().buffer;
-    return new Promise((resolve, reject) => {
-      pending.set(id, { resolve, reject });
-      getWorker().postMessage({ id, base: BASE, bytes: copy }, [copy]);
-    });
+  // justo em volta dele), ou null se não achou nada. Se der erro, tenta de
+  // novo num worker novo (memória limpa): com entrada menor se faltou
+  // memória, ou depois de baixar o modelo outra vez se ele não abriu.
+  async function recortar(bytes) {
+    let size = 640;
+    let error = null;
+    let redownloaded = false;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const copy = bytes.slice().buffer;
+      try {
+        return await pedir({ base: BASE, bytes: copy, size }, [copy]);
+      } catch (e) {
+        const again = error != null;
+        error = e;
+        console.warn('[recorte]', size, e);
+        if (worker) fail(worker, 'reinicio');
+        if (isMemory(e)) {
+          if (size === 448) break;
+          size = 448;
+        } else if (String(e?.message).startsWith('modelo')) {
+          if (redownloaded) break;
+          redownloaded = true;
+          await caches.delete(CACHE);
+          if (!(await baixar())) break;
+        } else if (again) {
+          break;
+        }
+      }
+    }
+    const message = String(error?.message || error);
+    throw new Error(isMemory(error) && !message.startsWith('memoria') ? 'memoria: ' + message : message);
   }
 
   // Filtro "aquarela" (tinta clara em camadas, bordas de pigmento, papel).
   // Não precisa de download. Resolve com {bytes, type}: PNG se a imagem
   // tem transparência, senão JPEG.
   function desenhar(bytes, opts) {
-    const id = ++nextId;
     const copy = bytes.slice().buffer;
-    return new Promise((resolve, reject) => {
-      pending.set(id, { resolve, reject, full: true });
-      getWorker().postMessage({ id, kind: 'desenho', bytes: copy, opts }, [copy]);
-    });
+    return pedir({ kind: 'desenho', bytes: copy, opts }, [copy], true);
   }
 
   return { supported, baixar, recortar, desenhar };
