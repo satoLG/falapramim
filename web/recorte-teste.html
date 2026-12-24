@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Teste do tirar fundo</title>
+  <style>
+    :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+    body { margin: 0; padding: 16px; line-height: 1.35; }
+    h1 { font-size: 1.2rem; margin: 0 0 12px; }
+    pre { white-space: pre-wrap; word-break: break-word; font-size: 12px; margin: 0; }
+    .row { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-top: 1px solid #8884; }
+    .row img { width: 80px; height: 80px; object-fit: contain; background: #8883; border-radius: 6px; flex: none; }
+    label { display: inline-block; margin: 8px 0 12px; padding: 10px 14px; border: 1px solid #888; border-radius: 999px; }
+    input[type=file] { display: none; }
+  </style>
+</head>
+<body>
+  <h1>Teste do tirar fundo</h1>
+  <label>Testar com uma foto<input id="foto" type="file" accept="image/*"></label>
+  <pre id="info">Preparando…</pre>
+  <div id="out"></div>
+  <script src="recorte.js"></script>
+  <script type="module">
+    // Página escondida (não aparece no app): mostra o que o modelo do
+    // recorte calcula neste aparelho, de cada jeito de rodar.
+    const R = window.falaRecorte;
+    const info = document.getElementById('info');
+    const out = document.getElementById('out');
+    const MODEL_SHA = 'e4b8b6d7709ea986c027f52aeb03c05ca7e68553a28da8711a72304ae26f5cb8';
+    const fmt = (s) => s ? `min ${s.min?.toFixed(3)} max ${s.max?.toFixed(3)} média ${s.mean?.toFixed(3)}${s.nan ? ` NaN ${s.nan}` : ''}` : '-';
+
+    async function hex(buf) {
+      const d = new Uint8Array(await crypto.subtle.digest('SHA-256', buf));
+      return [...d].map((b) => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    async function header() {
+      const lines = [navigator.userAgent, `WebGPU: ${'gpu' in navigator ? 'sim' : 'não'}`];
+      const cache = await caches.open(R.CACHE);
+      for (const f of R.FILES) {
+        const r = await cache.match(R.BASE + f);
+        if (!r) { lines.push(`${f}: fora do cache`); continue; }
+        const buf = await r.arrayBuffer();
+        let extra = '';
+        if (f.endsWith('.onnx')) extra = (await hex(buf)) === MODEL_SHA ? ' (confere)' : ' (DIFERENTE do publicado)';
+        lines.push(`${f}: ${(buf.byteLength / 1e6).toFixed(1)} MB${extra}`);
+      }
+      return lines.join('\n');
+    }
+
+    // Foto de teste: um gomo laranja sobre um tecido cinza.
+    async function sample() {
+      const c = new OffscreenCanvas(800, 1000);
+      const g = c.getContext('2d');
+      g.fillStyle = '#5b5e60';
+      g.fillRect(0, 0, 800, 1000);
+      for (let i = 0; i < 6000; i++) {
+        const v = 80 + Math.random() * 30;
+        g.fillStyle = `rgb(${v},${v + 2},${v + 4})`;
+        g.fillRect(Math.random() * 800, Math.random() * 1000, 3, 3);
+      }
+      g.fillStyle = '#f39a1e';
+      g.beginPath();
+      g.ellipse(400, 520, 190, 110, -0.4, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#ffc15a';
+      g.beginPath();
+      g.ellipse(380, 500, 120, 55, -0.4, 0, Math.PI * 2);
+      g.fill();
+      return new Uint8Array(await (await c.convertToBlob({ type: 'image/png' })).arrayBuffer());
+    }
+
+    const url = (buf) => URL.createObjectURL(new Blob([buf], { type: 'image/png' }));
+
+    async function run(bytes, title) {
+      out.insertAdjacentHTML('beforeend', `<pre style="margin-top:14px"><b>${title}</b></pre>`);
+      const jeitos = [
+        [640, { ep: 'wasm', opt: 'all' }],
+        [640, { ep: 'wasm', opt: 'disabled' }],
+        [448, { ep: 'wasm', opt: 'all' }],
+        ...('gpu' in navigator ? [[640, { ep: 'webgpu', opt: 'all' }]] : []),
+      ];
+      for (const [size, cfg] of jeitos) {
+        const row = document.createElement('div');
+        row.className = 'row';
+        row.innerHTML = `<pre>${cfg.ep} ${cfg.opt} ${size}: rodando…</pre>`;
+        out.append(row);
+        const t = performance.now();
+        try {
+          const r = await R.diagnosticar(bytes, size, cfg);
+          const i = r.info;
+          row.innerHTML = '';
+          if (r.mask) row.insertAdjacentHTML('beforeend', `<img src="${url(r.mask)}" alt="">`);
+          if (r.png) row.insertAdjacentHTML('beforeend', `<img src="${url(r.png)}" alt="">`);
+          row.insertAdjacentHTML('beforeend', `<pre>${cfg.ep} ${cfg.opt} ${size}: ${i.found ? 'ACHOU' : 'não achou'} em ${i.ms} ms
+foto ${i.image.join(' x ')}
+entrada ${fmt(i.input)}
+alfa ${fmt(i.alpha)}
+saída ${fmt(i.output)}</pre>`);
+        } catch (e) {
+          row.innerHTML = `<pre>${cfg.ep} ${cfg.opt} ${size}: ERRO em ${Math.round(performance.now() - t)} ms\n${String(e?.message || e)}</pre>`;
+        }
+      }
+    }
+
+    document.getElementById('foto').addEventListener('change', async (e) => {
+      const f = e.target.files?.[0];
+      if (f) await run(new Uint8Array(await f.arrayBuffer()), f.name || 'foto');
+    });
+
+    try {
+      if (!R?.supported) throw new Error('navegador sem suporte ao recorte');
+      info.textContent = 'Baixando os arquivos, se faltar…';
+      const ok = await R.baixar();
+      info.textContent = (await header()) + (ok ? '' : '\nArquivos não baixaram');
+      await run(await sample(), 'Foto de teste');
+    } catch (e) {
+      info.textContent += '\nERRO: ' + String(e?.message || e);
+    }
+  </script>
+</body>
+</html>

@@ -72,6 +72,7 @@ window.falaRecorte = (() => {
         pending.delete(data.id);
         clearTimeout(p.timer);
         if (data.error) p.reject(new Error(data.error));
+        else if (p.raw) p.resolve(data);
         else if (!data.png) p.resolve(null);
         else p.resolve(p.full ? { bytes: new Uint8Array(data.png), type: data.type } : new Uint8Array(data.png));
         scheduleIdle();
@@ -97,14 +98,14 @@ window.falaRecorte = (() => {
     if (worker === w) worker = null;
   }
 
-  function pedir(message, transfer, full = false) {
+  function pedir(message, transfer, full = false, raw = false) {
     const id = ++nextId;
     const w = getWorker();
     return new Promise((resolve, reject) => {
       // No iPhone, um worker sem memória pode morrer sem avisar: não deixa
       // a tela esperando para sempre.
       const timer = setTimeout(() => fail(w, 'memoria: sem resposta'), 120_000);
-      pending.set(id, { resolve, reject, full, worker: w, timer });
+      pending.set(id, { resolve, reject, full, raw, worker: w, timer });
       w.postMessage({ id, ...message }, transfer);
     });
   }
@@ -121,38 +122,81 @@ window.falaRecorte = (() => {
 
   const isMemory = (e) => /memoria|memory|allocat|grow|range ?error|out of bounds|aborted/i.test(String(e?.message || e));
 
+  // Jeitos de rodar o modelo, na ordem em que são tentados quando ele
+  // devolve um resultado sem sentido (tudo igual ou NaN): o normal, sem
+  // otimizar o grafo, e pela placa de vídeo (WebGPU), onde existe.
+  const JEITOS = [
+    { ep: 'wasm', opt: 'all' },
+    { ep: 'wasm', opt: 'disabled' },
+    ...('gpu' in navigator ? [{ ep: 'webgpu', opt: 'all' }] : []),
+  ];
+
+  const errorKind = (e) => {
+    const m = String(e?.message || e);
+    if (isMemory(m)) return 'memoria';
+    for (const k of ['resultado', 'fraco', 'webgpu', 'modelo']) if (m.startsWith(k)) return k;
+    return 'outro';
+  };
+
+  // O jeito que funcionou fica para os próximos recortes desta abertura.
+  let jeito = 0;
+
   // Devolve um PNG só com o objeto principal (fundo transparente, cortado
   // justo em volta dele), ou null se não achou nada. Se der erro, tenta de
   // novo num worker novo (memória limpa): com entrada menor se faltou
-  // memória, ou depois de baixar o modelo outra vez se ele não abriu.
+  // memória, de outro jeito se o modelo devolveu bobagem, ou depois de
+  // baixar o modelo outra vez se ele não abriu.
   async function recortar(bytes) {
     let size = 640;
     let error = null;
     let redownloaded = false;
-    for (let attempt = 0; attempt < 3; attempt++) {
+    let others = 0;
+    let weak = false;
+    for (let attempt = 0; attempt < 6; attempt++) {
       const copy = bytes.slice().buffer;
       try {
-        return await pedir({ base: BASE, bytes: copy, size }, [copy]);
+        const png = await pedir({ base: BASE, bytes: copy, size, cfg: JEITOS[jeito] }, [copy]);
+        return png;
       } catch (e) {
-        const again = error != null;
         error = e;
-        console.warn('[recorte]', size, e);
+        console.warn('[recorte]', size, JEITOS[jeito], e);
         if (worker) fail(worker, 'reinicio');
-        if (isMemory(e)) {
+        const kind = errorKind(e);
+        if (kind === 'memoria') {
           if (size === 448) break;
           size = 448;
-        } else if (String(e?.message).startsWith('modelo')) {
+        } else if (kind === 'resultado' || kind === 'fraco' || kind === 'webgpu') {
+          if (kind === 'fraco') weak = true;
+          if (jeito + 1 >= JEITOS.length) break;
+          jeito++;
+        } else if (kind === 'modelo') {
           if (redownloaded) break;
           redownloaded = true;
           await caches.delete(CACHE);
           if (!(await baixar())) break;
-        } else if (again) {
+        } else if (++others > 1) {
           break;
         }
       }
     }
+    jeito = 0;
+    // Todos os jeitos rodaram e nenhum viu um objeto com clareza: a foto
+    // não tem um objeto principal.
+    if (weak && errorKind(error) !== 'memoria') return null;
     const message = String(error?.message || error);
     throw new Error(isMemory(error) && !message.startsWith('memoria') ? 'memoria: ' + message : message);
+  }
+
+  // Página de teste (recorte-teste.html): roda o modelo de um jeito dado,
+  // num worker só para isso, e devolve o que entrou e saiu.
+  async function diagnosticar(bytes, size, cfg) {
+    if (worker) fail(worker, 'reinicio');
+    const copy = bytes.slice().buffer;
+    try {
+      return await pedir({ kind: 'diag', base: BASE, bytes: copy, size, cfg }, [copy], false, true);
+    } finally {
+      if (worker) fail(worker, 'reinicio');
+    }
   }
 
   // Filtro "aquarela" (tinta clara em camadas, bordas de pigmento, papel).
@@ -163,5 +207,5 @@ window.falaRecorte = (() => {
     return pedir({ kind: 'desenho', bytes: copy, opts }, [copy], true);
   }
 
-  return { supported, baixar, recortar, desenhar };
+  return { supported, baixar, recortar, desenhar, diagnosticar, JEITOS, CACHE, BASE, FILES };
 })();

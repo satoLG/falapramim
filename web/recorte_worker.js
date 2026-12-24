@@ -2,32 +2,52 @@
 // Entrada do IS-Net. Treinado a 1024; a 640 o recorte fica quase igual e
 // sai umas 2,6x mais rápido (o navegador usa um núcleo só). Se faltar
 // memória, recorte.js pede de novo com uma entrada menor.
+//
+// Cada pedido de recorte traz o jeito de rodar o modelo (`cfg`): motor
+// 'wasm' (padrão) ou 'webgpu', e o nível de otimização do grafo. Um worker
+// roda sempre do mesmo jeito; recorte.js abre outro worker para trocar.
 const SIZE = 640;
 
 let ort = null;
 let sessionPromise = null;
 
-async function loadSession(base) {
+async function loadSession(base, cfg) {
   // Os arquivos já estão no cache 'fala-recorte-v2'; o service worker
-  // entrega de lá, então isto funciona sem internet.
+  // entrega de lá, então isto funciona sem internet. Os do WebGPU só
+  // baixam quando usados.
+  const gpu = cfg.ep === 'webgpu';
   try {
-    ort = await import(base + 'ort.wasm.min.mjs');
+    ort = await import(base + (gpu ? 'ort.webgpu.min.mjs' : 'ort.wasm.min.mjs'));
     ort.env.wasm.numThreads = 1;
     ort.env.wasm.proxy = false;
     ort.env.wasm.wasmPaths = base;
     return await ort.InferenceSession.create(base + 'recorte-isnet-w8-640.onnx', {
-      executionProviders: ['wasm'],
-      graphOptimizationLevel: 'all',
+      executionProviders: [gpu ? 'webgpu' : 'wasm'],
+      graphOptimizationLevel: cfg.opt || 'all',
       // Sem reserva de memória para as próximas rodadas: no iPhone o
       // worker divide a memória com a aba inteira.
       enableCpuMemArena: false,
       enableMemPattern: false,
     });
   } catch (e) {
-    // Motor ou modelo que não abre (arquivo estragado no cache, por
-    // exemplo): recorte.js baixa tudo de novo.
-    throw new Error('modelo: ' + (e?.message || e));
+    // Motor ou modelo que não abre (arquivo estragado no cache, WebGPU
+    // indisponível): recorte.js decide se baixa de novo ou troca o jeito.
+    throw new Error((gpu ? 'webgpu: ' : 'modelo: ') + (e?.message || e));
   }
+}
+
+// Mínimo, máximo, média e quantos NaN de uma lista de números.
+function stats(values, step = 1) {
+  let min = Infinity, max = -Infinity, sum = 0, count = 0, nan = 0;
+  for (let i = 0; i < values.length; i += step) {
+    const v = values[i];
+    if (Number.isNaN(v)) { nan++; continue; }
+    if (v < min) min = v;
+    if (v > max) max = v;
+    sum += v;
+    count++;
+  }
+  return { min, max, mean: count ? sum / count : NaN, nan };
 }
 
 // Partes ligadas da máscara (acima de metade), da maior para a menor.
@@ -79,8 +99,8 @@ function mainBox(mask, size) {
   return { x0, y0, x1, y1 };
 }
 
-async function cut(base, bytes, size = SIZE) {
-  sessionPromise ??= loadSession(base);
+async function cut(base, bytes, size = SIZE, cfg = {}, diag = false) {
+  sessionPromise ??= loadSession(base, cfg);
   let session;
   try {
     session = await sessionPromise;
@@ -90,13 +110,14 @@ async function cut(base, bytes, size = SIZE) {
   }
   const image = await createImageBitmap(new Blob([bytes]));
   try {
-    return await cutImage(session, image, size);
+    return await cutImage(session, image, size, diag);
   } finally {
     image.close();
   }
 }
 
-async function cutImage(session, image, size) {
+async function cutImage(session, image, size, diag) {
+  const started = performance.now();
   // Entrada: size x size, RGB em [-0.5, 0.5], canais separados.
   const input = new OffscreenCanvas(size, size);
   const ictx = input.getContext('2d', { willReadFrequently: true });
@@ -113,21 +134,36 @@ async function cutImage(session, image, size) {
     { [session.inputNames[0]]: new ort.Tensor('float32', data, [1, 3, size, size]) },
     [session.outputNames[0]],
   );
-  const out = outputs[session.outputNames[0]].data;
+  const out = await outputs[session.outputNames[0]].getData();
+
+  // O que entrou e o que saiu, para saber se o modelo rodou direito.
+  const info = {
+    image: [image.width, image.height],
+    input: stats(data, 7),
+    alpha: stats(px.subarray(3), 4 * 7),
+    output: stats(out),
+    ms: Math.round(performance.now() - started),
+  };
+  // Saída sem variação ou com NaN não é "foto sem objeto": é o modelo que
+  // não rodou direito neste aparelho. Saída fraca em toda a foto (nenhum
+  // ponto acima de metade) pode ser as duas coisas. Nos dois casos
+  // recorte.js tenta de outro jeito antes de dizer que não achou.
+  const o = info.output;
+  const detail = () =>
+    ' min ' + o.min.toFixed(4) + ' max ' + o.max.toFixed(4) +
+    ' nan ' + o.nan + ' entrada ' + info.input.mean.toFixed(3);
+  if (!diag && (o.nan > 0 || !(o.max - o.min > 0.01))) throw new Error('resultado:' + detail());
+  if (!diag && o.max < 0.5) throw new Error('fraco:' + detail());
 
   // Máscara normalizada de 0 a 1.
-  let lo = Infinity;
-  let hi = -Infinity;
-  for (let i = 0; i < n; i++) {
-    if (out[i] < lo) lo = out[i];
-    if (out[i] > hi) hi = out[i];
-  }
-  const range = hi - lo || 1;
+  const lo = o.min;
+  const range = o.max - o.min || 1;
   const m = new Float32Array(n);
   for (let i = 0; i < n; i++) m[i] = (out[i] - lo) / range;
 
   const box = mainBox(m, size);
-  if (!box) return null;
+  info.found = !!box;
+  if (!box) return { png: null, info, mask: diag ? await maskPng(m, size) : null };
 
   // Alfa da máscara, sem o véu fraco que o modelo deixa no fundo.
   const mask = new ImageData(size, size);
@@ -165,7 +201,28 @@ async function cutImage(session, image, size) {
   cctx.globalCompositeOperation = 'source-in';
   cctx.drawImage(image, cx0, cy0, bw, bh, 0, 0, ow, oh);
   const png = await crop.convertToBlob({ type: 'image/png' });
-  return png.arrayBuffer();
+  return {
+    png: await png.arrayBuffer(),
+    info,
+    mask: diag ? await maskPng(m, size) : null,
+  };
+}
+
+// Máscara em cinza, pequena, para a página de teste.
+async function maskPng(m, size) {
+  const s = 160;
+  const img = new ImageData(s, s);
+  for (let y = 0; y < s; y++) {
+    for (let x = 0; x < s; x++) {
+      const v = (m[Math.floor((y * size) / s) * size + Math.floor((x * size) / s)] || 0) * 255;
+      const i = (y * s + x) * 4;
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+      img.data[i + 3] = 255;
+    }
+  }
+  const c = new OffscreenCanvas(s, s);
+  c.getContext('2d').putImageData(img, 0, 0);
+  return (await c.convertToBlob({ type: 'image/png' })).arrayBuffer();
 }
 
 // ---------------------------------------------------------------------------
@@ -448,8 +505,10 @@ self.addEventListener('message', async ({ data }) => {
       self.postMessage({ id: data.id, png: bytes, type }, [bytes]);
       return;
     }
-    const png = await cut(data.base, data.bytes, data.size);
-    self.postMessage({ id: data.id, png, type: 'image/png' }, png ? [png] : []);
+    const diag = data.kind === 'diag';
+    const { png, info, mask } = await cut(data.base, data.bytes, data.size, data.cfg, diag);
+    const transfer = [png, mask].filter(Boolean);
+    self.postMessage({ id: data.id, png, type: 'image/png', info, mask }, transfer);
   } catch (e) {
     self.postMessage({ id: data.id, error: String(e?.message || e) });
   }

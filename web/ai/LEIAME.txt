@@ -3,6 +3,9 @@ O CI baixa os binários para esta pasta no build; eles não ficam no git.
 
 - ort.wasm.min.mjs, ort-wasm-simd-threaded.mjs, ort-wasm-simd-threaded.wasm:
   ONNX Runtime Web 1.22.0 (Microsoft, licença MIT),
+  e ort.webgpu.min.mjs, ort-wasm-simd-threaded.jsep.mjs e .jsep.wasm, o
+  mesmo motor pela placa de vídeo (só baixam no aparelho se o motor normal
+  falhar),
   https://github.com/microsoft/onnxruntime
 
 - recorte-isnet-w8-640.onnx: IS-Net general-use, do projeto DIS
@@ -11,3 +14,7 @@ O CI baixa os binários para esta pasta no build; eles não ficam no git.
   (DequantizeLinear, a conta segue em float) e redimensionamentos internos
   por proporção, para aceitar entrada de 640x640. Publicado no release
   modelos-v1 do repositório.
+
+A página recorte-teste.html (fora do app, sem link) roda o modelo de cada
+jeito neste aparelho e mostra o que entrou e saiu: serve para descobrir por
+que o recorte falha num navegador.
